@@ -26,6 +26,9 @@ public static class Platforms
     ];
 }
 
+public sealed record AccountView(string Platform, bool AccountConnected, string? Handle, string Status, string AuthorizedInformation, string MediaAccess, string ContactListAccess,
+    bool DataImportAvailable, bool PermissionsRestricted, bool IntegrationAvailable, string ExportInstructions, string Limitations, string? ImportedAt, string? AccountId);
+
 public sealed record SocialContact(string Id, string AccountId, string Handle, string? DisplayName, bool FollowsMe, bool IFollow, string? PersonId, string Group)
 {
     public bool Mutual => FollowsMe && IFollow;
@@ -40,30 +43,17 @@ public sealed record SocialImportResult(string AccountId, string Platform, int F
 /// </summary>
 public sealed class SocialCenter(GraphStore store, SecretStore secrets)
 {
-    public List<object> AccountsWithCapabilities()
+    public List<AccountView> AccountsWithCapabilities()
     {
         var accounts = store.Db.Query("SELECT id,platform,handle,status,capabilities,connected_at,imported_at FROM connected_accounts", null,
             r => new { id = r.GetString(0), platform = r.GetString(1), handle = Database.Str(r, "handle"), status = r.GetString(3), capabilities = r.GetString(4), connectedAt = Database.Str(r, "connected_at"), importedAt = Database.Str(r, "imported_at") });
         return Platforms.All.Select(p =>
         {
             var acc = accounts.FirstOrDefault(a => a.platform == p.Platform);
-            return (object)new
-            {
-                platform = p.Platform,
-                accountConnected = acc is not null,
-                handle = acc?.handle,
-                status = acc?.status ?? "not connected",
-                authorizedInformation = acc is null ? "none" : "your own exported followers/following lists",
-                mediaAccess = "not available in V0.1.0",
-                contactListAccess = p.FollowerListViaApi ? "available via API (not implemented)" : "not available via API",
-                dataImportAvailable = p.ExportImportSupported,
-                permissionsRestricted = !p.FollowerListViaApi,
-                integrationAvailable = p.ExportImportSupported,
-                exportInstructions = p.ExportInstructions,
-                limitations = p.Limitations,
-                importedAt = acc?.importedAt,
-                accountId = acc?.id,
-            };
+            return new AccountView(p.Platform, acc is not null, acc?.handle, acc?.status ?? "not connected",
+                acc is null ? "none" : "your own exported followers/following lists", "not available in V0.1.0",
+                p.FollowerListViaApi ? "available via API (not implemented)" : "not available via API",
+                p.ExportImportSupported, !p.FollowerListViaApi, p.ExportImportSupported, p.ExportInstructions, p.Limitations, acc?.importedAt, acc?.id);
         }).ToList();
     }
 
