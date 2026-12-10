@@ -68,27 +68,36 @@ public sealed class WikidataClient
         if (!_http.DefaultRequestHeaders.UserAgent.Any()) _http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", UserAgent);
     }
 
+    /// <summary>Wikimedia etiquette: when replication lag exceeds maxlag the API asks clients to back off and retry.
+    /// We honour Retry-After (capped) up to <see cref="MaxLagRetries"/> times before reporting a transient failure.</summary>
+    public int MaxLagRetries { get; init; } = 4;
+
     private async Task<JsonNode> GetJson(string url, CancellationToken ct)
     {
-        await _rate.WaitAsync(ct);
-        try
+        for (var attempt = 0; ; attempt++)
         {
-            var wait = MinInterval - (DateTime.UtcNow - _last);
-            if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
-            _last = DateTime.UtcNow;
+            await _rate.WaitAsync(ct);
+            try
+            {
+                var wait = MinInterval - (DateTime.UtcNow - _last);
+                if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
+                _last = DateTime.UtcNow;
+            }
+            finally { _rate.Release(); }
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Headers.Accept.ParseAdd("application/json");
+            req.Headers.Accept.ParseAdd("application/sparql-results+json");
+            using var res = await _http.SendAsync(req, ct);
+            if (res.StatusCode == HttpStatusCode.TooManyRequests || (int)res.StatusCode >= 500)
+                throw new TransientSourceException($"Wikidata returned {(int)res.StatusCode}", res.Headers.RetryAfter?.Delta);
+            res.EnsureSuccessStatusCode();
+            var body = await res.Content.ReadAsStringAsync(ct);
+            var node = JsonNode.Parse(body) ?? throw new InvalidDataException("Empty response");
+            if (node["error"]?["code"]?.GetValue<string>() != "maxlag") return node;
+            var retryAfter = res.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(5);
+            if (attempt >= MaxLagRetries) throw new TransientSourceException("Wikidata maxlag (servers busy)", retryAfter);
+            await Task.Delay(retryAfter > TimeSpan.FromSeconds(15) ? TimeSpan.FromSeconds(15) : retryAfter, ct);
         }
-        finally { _rate.Release(); }
-        using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        req.Headers.Accept.ParseAdd("application/json");
-        req.Headers.Accept.ParseAdd("application/sparql-results+json");
-        using var res = await _http.SendAsync(req, ct);
-        if (res.StatusCode == HttpStatusCode.TooManyRequests || (int)res.StatusCode >= 500)
-            throw new TransientSourceException($"Wikidata returned {(int)res.StatusCode}", res.Headers.RetryAfter?.Delta);
-        res.EnsureSuccessStatusCode();
-        var body = await res.Content.ReadAsStringAsync(ct);
-        var node = JsonNode.Parse(body) ?? throw new InvalidDataException("Empty response");
-        if (node["error"]?["code"]?.GetValue<string>() == "maxlag") throw new TransientSourceException("Wikidata maxlag", TimeSpan.FromSeconds(5));
-        return node;
     }
 
     public async Task<List<(string Key, string Label, string? Description)>> SearchAsync(string text, int limit = 10, CancellationToken ct = default)

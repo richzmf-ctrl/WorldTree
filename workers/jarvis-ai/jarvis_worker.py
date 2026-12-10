@@ -185,7 +185,13 @@ def transcribe(wav_path):
     fw = _try("faster_whisper")
     if fw is not None and os.environ.get("WFT_WHISPER_MODEL"):
         model = fw.WhisperModel(os.environ["WFT_WHISPER_MODEL"], device="cpu", compute_type="int8")
-        segs, info = model.transcribe(wav_path, vad_filter=True)
+        # Decode the 16 kHz mono WAV ourselves (stdlib + numpy) instead of letting faster-whisper use PyAV,
+        # whose API changes between releases.
+        import wave as _wave
+        import numpy as np
+        with _wave.open(wav_path, "rb") as wf:
+            pcm = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+        segs, info = model.transcribe(pcm, vad_filter=True)
         out = [{"text": s.text.strip(), "start": round(s.start, 2), "end": round(s.end, 2)} for s in segs]
         return "faster-whisper", out
     wcpp = os.environ.get("WHISPER_CPP") or which("whisper-cli") or which("whisper-cpp")
