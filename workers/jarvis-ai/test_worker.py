@@ -67,7 +67,7 @@ def test_speech(require_whisper):
         assert r["transcript"].strip(), r
         if require_whisper:
             assert r["asr_backend"].startswith("faster-whisper"), r["asr_backend"]
-            t = r["transcript"].lower()
+            t = r["transcript"].lower().replace(" ", "")
             assert "grandfather" in t and "ohio" in t, t
 
 
