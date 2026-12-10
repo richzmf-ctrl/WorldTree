@@ -33,5 +33,5 @@
 - The sandbox static check rejected the conventional `input` parameter name. Removed `input` from the banned list (`input()` is still harmless because no stdin is attached).
 - The "Rumor" hedge was missing from the statement extractor. The regex was fixed.
 - **CI found two issues:**
-  - Wikidata returned `maxlag` during busy periods, and the client gave up straight away. It now follows Wikimedia etiquette: it waits for Retry-After and retries.
+  - Wikidata returned `maxlag` for the whole retry window. `maxlag` is meant for editing bots; our read-only requests no longer send it, and any maxlag reply is still retried after Retry-After.
   - A new PyAV release broke faster-whisper's file decoding. The worker now decodes the 16 kHz WAV itself and passes samples directly.

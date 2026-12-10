@@ -12,7 +12,7 @@ public static class SourceRegistry
     /// <summary>Honest capability table. Only sources with documented machine access are automated.</summary>
     public static readonly List<SourceCapability> All =
     [
-        new("wikidata", "database", true, true, false, "CC0 data; Wikimedia API etiquette (User-Agent, maxlag, rate limiting).", "Implemented: entity fetch, search, SPARQL (descendants, filmography)."),
+        new("wikidata", "database", true, true, false, "CC0 data; Wikimedia API etiquette (descriptive User-Agent, rate limiting, Retry-After/maxlag backoff).", "Implemented: entity fetch, search, SPARQL (descendants, filmography)."),
         new("wikipedia", "tertiary", true, false, false, "CC BY-SA; MediaWiki API.", "Planned: summaries for profile overviews (attribution required)."),
         new("familysearch", "original_record", false, false, true, "Requires an approved FamilySearch developer key and user OAuth.", "Not automated in V0.1.0. Import a GEDCOM exported from FamilySearch instead."),
         new("wikitree", "user_tree", false, false, true, "WikiTree API access is limited; respect their terms.", "Not automated in V0.1.0. GEDCOM import supported."),
@@ -95,14 +95,14 @@ public sealed class WikidataClient
             var node = JsonNode.Parse(body) ?? throw new InvalidDataException("Empty response");
             if (node["error"]?["code"]?.GetValue<string>() != "maxlag") return node;
             var retryAfter = res.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(5);
-            if (attempt >= MaxLagRetries) throw new TransientSourceException("Wikidata maxlag (servers busy)", retryAfter);
+            if (attempt >= MaxLagRetries) throw new TransientSourceException($"Wikidata maxlag (replication lag {node["error"]?["lag"]?.ToString() ?? "?"}s)", retryAfter);
             await Task.Delay(retryAfter > TimeSpan.FromSeconds(15) ? TimeSpan.FromSeconds(15) : retryAfter, ct);
         }
     }
 
     public async Task<List<(string Key, string Label, string? Description)>> SearchAsync(string text, int limit = 10, CancellationToken ct = default)
     {
-        var url = $"{ApiBase}?action=wbsearchentities&format=json&language=en&type=item&limit={limit}&maxlag=5&search={Uri.EscapeDataString(text)}";
+        var url = $"{ApiBase}?action=wbsearchentities&format=json&language=en&type=item&limit={limit}&search={Uri.EscapeDataString(text)}";
         var j = await GetJson(url, ct);
         return (j["search"]?.AsArray() ?? []).Select(x => (x!["id"]!.GetValue<string>(), x["label"]?.GetValue<string>() ?? "", x["description"]?.GetValue<string>())).ToList();
     }
@@ -113,7 +113,7 @@ public sealed class WikidataClient
         var result = new Dictionary<string, ExternalPerson>();
         foreach (var chunk in keys.Distinct().Chunk(50))
         {
-            var url = $"{ApiBase}?action=wbgetentities&format=json&languages=en&props=labels|aliases|descriptions|claims|sitelinks&maxlag=5&ids={string.Join("|", chunk)}";
+            var url = $"{ApiBase}?action=wbgetentities&format=json&languages=en&props=labels|aliases|descriptions|claims|sitelinks&ids={string.Join("|", chunk)}";
             var j = await GetJson(url, ct);
             foreach (var (k, v) in j["entities"]?.AsObject() ?? [])
                 if (v is not null && v["missing"] is null) result[k] = ParseEntity(k, v);
@@ -126,7 +126,7 @@ public sealed class WikidataClient
         var res = new Dictionary<string, string>();
         foreach (var chunk in keys.Distinct().Chunk(50))
         {
-            var j = await GetJson($"{ApiBase}?action=wbgetentities&format=json&languages=en&props=labels&maxlag=5&ids={string.Join("|", chunk)}", ct);
+            var j = await GetJson($"{ApiBase}?action=wbgetentities&format=json&languages=en&props=labels&ids={string.Join("|", chunk)}", ct);
             foreach (var (k, v) in j["entities"]?.AsObject() ?? [])
                 res[k] = v?["labels"]?["en"]?["value"]?.GetValue<string>() ?? k;
         }

@@ -41,7 +41,7 @@
 - Runs live in `research_runs` and tasks in `research_tasks`, which are leased atomically (`UPDATE … RETURNING`). Transient errors back off exponentially. After a restart, `running` tasks go back to the queue.
 - Boundaries: depth (0 means unlimited), maximum new people, time limit and daily task budget. A run stops once it reaches a boundary or runs out of eligible branches.
 - Guardian check: only historical, deceased, public-figure or consenting people are researched. Living private individuals and minors are never added from online sources.
-- Wikidata etiquette: a descriptive User-Agent, `maxlag=5` with Retry-After backoff, and a minimum interval between calls.
+- Wikidata etiquette: a descriptive User-Agent, back-off on 429/503 and maxlag responses (Retry-After honoured), and a minimum interval between calls.
 
 ## Security
 See [SECURITY.md](SECURITY.md).
