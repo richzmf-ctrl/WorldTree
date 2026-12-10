@@ -5,7 +5,7 @@ These are stated plainly. None of them is hidden behind fake behaviour.
 ## Distribution
 - **The iPhone app must be signed before it can be installed.** CI always produces an unsigned IPA (a genuine `Payload/WorldFamilyTree.app` archive). A signed IPA is produced only when you add your Apple signing certificate and provisioning profile as repository secrets. Apps signed with a free Apple ID expire after 7 days. No signing credentials were available while this version was built.
 - **The Windows exe is not code-signed.** SmartScreen will warn on first run.
-- The iOS app could not be compiled in the Linux development container. It is compiled by the macOS CI job; see BUILD_REPORT.md for that result.
+- The iOS app is compiled and archived in CI, but it has not yet been run on a physical iPhone or a simulator UI test. The first on-device run is still to come.
 
 ## Research sources
 - Wikidata is the only source with automated research. FamilySearch, WikiTree, Geni and Ancestry need approved API keys or user OAuth, or forbid automation. For those, export a GEDCOM and import it.

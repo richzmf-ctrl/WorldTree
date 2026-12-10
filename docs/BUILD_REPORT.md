@@ -1,6 +1,6 @@
 # Build & test report: V0.1.0
 
-These are real results from GitHub Actions run `48607696053` on commit `claude/vibrant-pascal-ldti5p`, and from the development container. Nothing in this report is estimated.
+These are real results from GitHub Actions runs `48607696053` and `48611652021` (all jobs green) on commit `claude/vibrant-pascal-ldti5p`, and from the development container. Nothing in this report is estimated.
 
 | Job | Environment | Result |
 |---|---|---|
@@ -9,12 +9,12 @@ These are real results from GitHub Actions run `48607696053` on commit `claude/v
 | Publish exe | windows-2025 | `WorldFamilyTree.exe`: PE32+ GUI x86-64, self-contained single file, about 83 MB |
 | Smoke test | windows-2025 | **PASSED**. Headquarters started, the TLS API came up, the 20-person GEDCOM fixture was imported, and all 18 pages rendered (Dashboard … Settings). |
 | AI worker | ubuntu-24.04, Python 3.12 | **PASSED**. OCR read all 4 lines of the synthetic certificate. The PDF text was extracted. faster-whisper (base.en) transcribed espeak speech as *"My grand father was born in Ohio in 1920."* |
-| iOS IPA | macos-15 | See the latest *build* run. When this report was written, the macOS job was still waiting for a GitHub-hosted macOS runner. |
+| iOS IPA | macos-15-intel, Xcode 16 | **ARCHIVE SUCCEEDED** on the first compile. `WorldFamilyTree-0.1.0-unsigned.ipa` contains `Payload/WorldFamilyTree.app` with a Mach-O 64-bit **arm64** executable (1.18 MB), Assets.car and icons. It is unsigned because no signing secrets are configured. (The arm64 macOS runner pool was cancelled twice for lack of capacity, so the job moved to the Intel image; the app is still built for arm64 iPhones.) |
 
 ## Development container (Linux) results
 - `dotnet test`: 56/56 passed. Without `WT_LIVE_TESTS=1`, the live-source test returns without contacting Wikidata, and it still counts as passed.
 - The PocketSphinx fallback produced a non-empty but **inaccurate** transcript on synthetic speech (see KNOWN_LIMITATIONS.md).
-- The iOS Swift sources cannot be compiled on Linux. They are compiled only by the macOS job.
+- The iOS Swift sources cannot be compiled on Linux. They are compiled only by the macOS job, which succeeded.
 
 ## Test coverage (xUnit, synthetic fixtures)
 - **GEDCOM:** 5.5.1 and 7 import, round-trip export, a malformed file, and persistence after restart.
