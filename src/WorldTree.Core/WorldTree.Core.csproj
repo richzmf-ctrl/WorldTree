@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>WorldTree.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WorldTree.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Evolution/sandbox_runner.py" LogicalName="sandbox_runner.py" />
+    <EmbeddedResource Include="../../workers/jarvis-ai/jarvis_worker.py" LogicalName="jarvis_worker.py" Condition="Exists('../../workers/jarvis-ai/jarvis_worker.py')" />
+  </ItemGroup>
+</Project>

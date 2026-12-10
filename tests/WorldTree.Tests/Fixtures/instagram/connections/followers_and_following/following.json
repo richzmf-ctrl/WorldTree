@@ -1,0 +1,5 @@
+{"relationships_following": [
+  {"title": "fixture_alice", "string_list_data": [{"href": "https://www.instagram.com/_u/fixture_alice", "timestamp": 1700000003}]},
+  {"title": "fixture_bob", "string_list_data": [{"href": "https://www.instagram.com/_u/fixture_bob", "timestamp": 1700000004}]},
+  {"title": "fixture_dave", "string_list_data": [{"href": "https://www.instagram.com/_u/fixture_dave", "timestamp": 1700000005}]}
+]}

@@ -1,0 +1,13 @@
+bin/
+obj/
+dist/
+*.user
+.vs/
+__pycache__/
+*.pyc
+.pytest_cache/
+ios/build/
+*.xcuserstate
+xcuserdata/
+DerivedData/
+TestResults/

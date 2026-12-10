@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WorldTree.Core/WorldTree.Core.csproj" />
+    <Project Path="src/WorldTree.Server/WorldTree.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WorldTree.Tests/WorldTree.Tests.csproj" />
+  </Folder>
+</Solution>
