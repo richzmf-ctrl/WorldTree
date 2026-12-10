@@ -1,0 +1,142 @@
+name: build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  core-tests:
+    name: .NET tests (Linux, live Wikidata)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - run: sudo apt-get update && sudo apt-get install -y python3
+      - name: Test (offline + live source tests)
+        env: { WT_LIVE_TESTS: "1" }
+        run: dotnet test tests/WorldTree.Tests -c Release --logger "trx;LogFileName=results.trx" --logger "console;verbosity=normal"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: test-results-linux, path: "**/TestResults/*.trx" }
+
+  worker-tests:
+    name: AI worker (OCR, PDF, Whisper speech)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr poppler-utils ffmpeg espeak-ng
+      - run: pip install opencv-python-headless pytesseract pypdf numpy faster-whisper
+      - name: Worker tests with faster-whisper required
+        env: { WFT_WHISPER_MODEL: "base.en" }
+        run: python workers/jarvis-ai/test_worker.py --require-whisper
+
+  windows:
+    name: Windows exe (build, test, publish, smoke test)
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - name: Test on Windows (DPAPI secret store, Windows paths)
+        run: dotnet test tests/WorldTree.Tests -c Release
+      - name: Publish single-file exe
+        run: dotnet publish src/WorldTree.Desktop -c Release -r win-x64 -o dist/win-x64
+      - name: Smoke test (starts HQ + TLS API, imports GEDCOM, renders every page)
+        shell: pwsh
+        run: |
+          $env:WFT_SMOKE_GEDCOM = (Resolve-Path tests/WorldTree.Tests/Fixtures/fixture-family-5.5.1.ged).Path
+          $p = Start-Process -FilePath dist/win-x64/WorldFamilyTree.exe -ArgumentList '--smoke-test' -Wait -PassThru -WorkingDirectory $PWD
+          Get-Content smoke-test.log
+          if ($p.ExitCode -ne 0) { throw "smoke test failed with exit code $($p.ExitCode)" }
+      - name: Checksums
+        shell: pwsh
+        run: Get-FileHash dist/win-x64/WorldFamilyTree.exe -Algorithm SHA256 | Format-List | Out-File dist/win-x64/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WorldFamilyTree-win-x64
+          path: |
+            dist/win-x64/WorldFamilyTree.exe
+            dist/win-x64/SHA256.txt
+            smoke-test.log
+
+  ios:
+    name: iOS IPA
+    runs-on: macos-15
+    env:
+      HAS_SIGNING: ${{ secrets.IOS_CERT_P12_BASE64 != '' && secrets.IOS_PROVISION_PROFILE_BASE64 != '' && secrets.IOS_TEAM_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)" && xcodebuild -version
+      - run: brew install xcodegen
+      - name: Generate Xcode project
+        run: cd ios && xcodegen generate
+      - name: Archive (unsigned)
+        run: |
+          cd ios
+          xcodebuild -project WorldFamilyTree.xcodeproj -scheme WorldFamilyTree -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/WorldFamilyTree.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive | tail -40
+          test -d build/WorldFamilyTree.xcarchive/Products/Applications/WorldFamilyTree.app
+      - name: Package unsigned IPA (Payload/WorldFamilyTree.app)
+        run: |
+          cd ios/build
+          mkdir -p Payload && cp -R WorldFamilyTree.xcarchive/Products/Applications/WorldFamilyTree.app Payload/
+          /usr/bin/zip -qry WorldFamilyTree-0.1.0-unsigned.ipa Payload
+          unzip -l WorldFamilyTree-0.1.0-unsigned.ipa | head -20
+          file Payload/WorldFamilyTree.app/WorldFamilyTree
+      - name: Signed IPA (only when signing secrets are configured)
+        env:
+          P12: ${{ secrets.IOS_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+          TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          KC=$RUNNER_TEMP/sign.keychain-db; KCPW=$(uuidgen)
+          echo "$P12" | base64 --decode > $RUNNER_TEMP/cert.p12
+          echo "$PROFILE" | base64 --decode > $RUNNER_TEMP/profile.mobileprovision
+          security create-keychain -p "$KCPW" $KC && security set-keychain-settings -lut 21600 $KC && security unlock-keychain -p "$KCPW" $KC
+          security import $RUNNER_TEMP/cert.p12 -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k $KC
+          security set-key-partition-list -S apple-tool:,apple: -k "$KCPW" $KC
+          security list-keychain -d user -s $KC
+          PROFILE_NAME=$(security cms -D -i $RUNNER_TEMP/profile.mobileprovision | plutil -extract Name raw -)
+          UUID=$(security cms -D -i $RUNNER_TEMP/profile.mobileprovision | plutil -extract UUID raw -)
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles && cp $RUNNER_TEMP/profile.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          cd ios
+          sed -e "s/TEAM_ID/$TEAM_ID/" -e "s/PROFILE_NAME/$PROFILE_NAME/" ExportOptions.plist > build/ExportOptions.plist
+          xcodebuild -project WorldFamilyTree.xcodeproj -scheme WorldFamilyTree -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath build/Signed.xcarchive DEVELOPMENT_TEAM=$TEAM_ID CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" CODE_SIGN_IDENTITY="Apple Development" archive | tail -20
+          xcodebuild -exportArchive -archivePath build/Signed.xcarchive -exportOptionsPlist build/ExportOptions.plist -exportPath build/signed
+          mv build/signed/*.ipa build/WorldFamilyTree-0.1.0-signed.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WorldFamilyTree-iOS
+          path: |
+            ios/build/*.ipa
+            ios/WorldFamilyTree.xcodeproj
+
+  release:
+    name: GitHub release (tags only)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [core-tests, worker-tests, windows, ios]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts }
+      - name: Create release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          find artifacts -type f \( -name '*.exe' -o -name '*.ipa' -o -name 'SHA256.txt' \) -print
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "WorldFamilyTree $GITHUB_REF_NAME — The Beginning of the World Tree" \
+            --notes "Windows x64 single-file exe and iOS IPA built by CI. The unsigned IPA must be signed (e.g. with your Apple ID via Xcode/Sideloadly/AltStore) before installing on iPhone." \
+            $(find artifacts -type f \( -name '*.exe' -o -name '*.ipa' -o -name 'SHA256.txt' \))
