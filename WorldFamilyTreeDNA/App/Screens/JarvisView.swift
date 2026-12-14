@@ -20,6 +20,7 @@ struct JarvisView: View {
     @State private var messages: [ChatMessage] = []
     @State private var thinking = false
     @State private var speak = false
+    @FocusState private var inputFocused: Bool
     private let synth = AVSpeechSynthesizer()
 
     var body: some View {
@@ -33,6 +34,7 @@ struct JarvisView: View {
                     }
                     .padding()
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .onChange(of: messages.count) { _, _ in if let last = messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } } }
             }
             inputBar
@@ -122,6 +124,7 @@ struct JarvisView: View {
             TextField("Ask J.A.R.V.I.S.…", text: $input, axis: .vertical)
                 .lineLimit(1...4)
                 .textFieldStyle(.roundedBorder)
+                .focused($inputFocused)
                 .onSubmit(send)
                 .accessibilityIdentifier("jarvis.input")
             Button(action: send) { Image(systemName: "arrow.up.circle.fill").font(.title2) }
@@ -140,6 +143,7 @@ struct JarvisView: View {
         guard !text.isEmpty else { return }
         voice.stop()
         input = ""
+        inputFocused = false
         messages.append(ChatMessage(fromUser: true, text: text))
         thinking = true
         let jarvis = model.jarvis

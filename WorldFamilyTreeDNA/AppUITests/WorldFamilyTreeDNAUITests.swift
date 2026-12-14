@@ -11,6 +11,15 @@ final class WorldFamilyTreeDNAUITests: XCTestCase {
         add(a)
     }
 
+    /// Waits for an element; on failure, prints the accessibility tree so CI logs show what was on screen.
+    func expect(_ e: XCUIElement, _ app: XCUIApplication, timeout: TimeInterval, _ message: String) {
+        if !e.waitForExistence(timeout: timeout) {
+            print("UI-TREE-BEGIN\n\(app.debugDescription)\nUI-TREE-END")
+            screenshot(app, "failure")
+            XCTFail(message)
+        }
+    }
+
     func testOnboardingDemoTreeAndJarvis() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTestingFreshStart"]
@@ -26,7 +35,7 @@ final class WorldFamilyTreeDNAUITests: XCTestCase {
         screenshot(app, "02-home")
         treeTab.tap()
         let root = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Alex Sample'")).firstMatch
-        XCTAssertTrue(root.waitForExistence(timeout: 20), "The demo root person should be drawn in the tree")
+        expect(root, app, timeout: 20, "The demo root person should be drawn in the tree")
         screenshot(app, "03-tree")
 
         app.tabBars.buttons["J.A.R.V.I.S."].tap()
@@ -36,12 +45,13 @@ final class WorldFamilyTreeDNAUITests: XCTestCase {
         input.typeText("Explain exactly how I am related to Rosalind Demonstra")
         app.buttons["Send"].tap()
         let answer = app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] 'cousin'")).firstMatch
-        XCTAssertTrue(answer.waitForExistence(timeout: 60), "J.A.R.V.I.S. should explain the documented cousin relationship")
+        expect(answer, app, timeout: 60, "J.A.R.V.I.S. should explain the documented cousin relationship")
         screenshot(app, "04-jarvis")
 
+        if app.keyboards.count > 0 { app.swipeDown() }
         app.tabBars.buttons["Discover"].tap()
         let royal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'RoyalLines'")).firstMatch
-        XCTAssertTrue(royal.waitForExistence(timeout: 10))
+        expect(royal, app, timeout: 10, "Discover should list the FameLines engines")
         screenshot(app, "05-discover")
     }
 }
