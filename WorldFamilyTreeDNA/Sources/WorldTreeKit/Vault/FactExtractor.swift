@@ -7,6 +7,7 @@ public struct ExtractedFact: Sendable, Equatable, Identifiable {
     public var kind: Kind
     public var value: String
     public var context: String
+    public init(kind: Kind, value: String, context: String) { self.kind = kind; self.value = value; self.context = context }
 }
 
 /// Rule-based extraction of names, dates, places and stated relationships from document text (OCR output).

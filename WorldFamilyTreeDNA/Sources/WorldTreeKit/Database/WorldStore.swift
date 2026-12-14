@@ -340,6 +340,7 @@ public final class WorldStore: @unchecked Sendable {
         public var trees = 0, persons = 0, relationships = 0, sources = 0, citations = 0, dnaKits = 0, dnaMatches = 0
         public var famousIndexed = 0, famousResearched = 0, missionsActive = 0, pendingCandidates = 0, openFlags = 0, mediaItems = 0
         public var oldestBirthYear: Int?
+        public init() {}
     }
 
     public func statistics() throws -> Statistics {

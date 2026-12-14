@@ -168,3 +168,34 @@ final class HistoryVaultTests: XCTestCase {
         XCTAssertTrue(facts.contains { $0.kind == .name && $0.value.contains("Hannah Louise Elder") })
     }
 }
+
+final class AncestorRecoveryTests: XCTestCase {
+    func testRecoveryProposesThenUserAccepts() async throws {
+        let s = try makeStore(online: false)
+        let mine = try s.createTree(name: "Mine", kind: .personal).id
+        let other = try s.createTree(name: "Cousin's GEDCOM", kind: .reference).id
+        let me = try addPerson(s, mine, "Robin", "Sample", .female, birth: "1990", living: true)
+        let gran = try addPerson(s, mine, "Hannah", "Elder", .female, birth: "12 MAR 1850", death: "1920")
+        try s.addParent(gran, child: me)
+        try s.setSetting("root.person", me)
+        // The same Hannah in another tree, with parents.
+        let h2 = try addPerson(s, other, "Hannah", "Elder", .female, birth: "12 MAR 1850", death: "1920")
+        let g = try addPerson(s, other, "George", "Elder", .male, birth: "1820", death: "1890")
+        try s.addParent(g, child: h2)
+        let engine = MissionEngine(store: s, http: ResearchHTTP(store: s, transport: MockTransport(), minimumInterval: 0))
+        let m = try s.createMission(title: "Recover", kind: .ancestorRecovery, department: .genealogy, params: ["root": me])
+        for _ in 0..<4 { await engine.step(m.id) }
+        XCTAssertEqual(try s.mission(m.id)?.state, .paused, "record searches wait for online research consent")
+        let cands = try s.candidates(kind: .parentLink)
+        XCTAssertEqual(cands.count, 1)
+        guard cands.count == 1 else { return }
+        // Nothing changed in the tree until the user accepts.
+        var graph = try FamilyGraph.load(from: s)
+        XCTAssertNil(graph.ancestors(of: graph.node(me)!).depth[graph.node(g)!])
+        let outcome = try CandidateReview(store: s).accept(cands[0].id)
+        guard case .identityLinked = outcome else { return XCTFail("\(outcome)") }
+        graph = try FamilyGraph.load(from: s)
+        XCTAssertEqual(graph.ancestors(of: graph.node(me)!).depth[graph.node(g)!], 2, "George is now reachable as a great-grandparent")
+        XCTAssertThrowsError(try CandidateReview(store: s).accept(cands[0].id), "a candidate can be reviewed only once")
+    }
+}

@@ -1,0 +1,237 @@
+name: WorldFamilyTree DNA (iOS)
+
+# Builds and tests the native iOS app in WorldFamilyTreeDNA/.
+# Everything here uses synthetic demonstration fixtures only; no real DNA or family files.
+on:
+  push:
+    branches: ["**"]
+    tags: ["wftdna-v*"]
+    paths: ["WorldFamilyTreeDNA/**", ".github/workflows/worldfamilytree-dna.yml"]
+  pull_request:
+    paths: ["WorldFamilyTreeDNA/**", ".github/workflows/worldfamilytree-dna.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wftdna-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_VERSION: "0.1.0"
+  IPA_NAME: WorldFamilyTreeDNA-V0.1.0.ipa
+
+jobs:
+  validate:
+    name: Validate repository (no secrets, no real genetic data)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject committed signing material and raw DNA files
+        run: |
+          set -e
+          bad=$(git ls-files 'WorldFamilyTreeDNA/**' | grep -Ei '\.(p12|mobileprovision|cer|pem|key)$' || true)
+          if [ -n "$bad" ]; then echo "::error::Signing material must never be committed: $bad"; exit 1; fi
+          # Raw DNA files are only allowed as the small, clearly named synthetic fixtures.
+          for f in $(git ls-files 'WorldFamilyTreeDNA/**' | grep -Ei '\.(txt|csv|tsv)$' || true); do
+            if grep -qiE '^#.*(23andMe|AncestryDNA|rsid)|^rs[0-9]+' "$f"; then
+              case "$f" in *Fixtures/synthetic-*) ;; *) echo "::error file=$f::Raw-DNA-like file outside synthetic fixtures"; exit 1;; esac
+              head -5 "$f" | grep -qi 'synthetic' || { echo "::error file=$f::Fixture is not labelled as synthetic demonstration data"; exit 1; }
+            fi
+          done
+          echo "Repository validation passed."
+      - name: Validate plists and asset catalog JSON
+        run: |
+          python3 - <<'EOF'
+          import json, plistlib, pathlib, sys
+          root = pathlib.Path("WorldFamilyTreeDNA")
+          for p in [root/"App/Resources/Info.plist", root/"App/Resources/PrivacyInfo.xcprivacy"]:
+              plistlib.loads(p.read_bytes()); print("ok", p)
+          for p in root.rglob("Contents.json"):
+              json.loads(p.read_text()); print("ok", p)
+          info = plistlib.loads((root/"App/Resources/Info.plist").read_bytes())
+          for k in ["NSFaceIDUsageDescription", "NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription", "BGTaskSchedulerPermittedIdentifiers"]:
+              if k not in info: print(f"::error::Info.plist is missing {k}"); sys.exit(1)
+          EOF
+
+  engine-linux:
+    name: Engine tests (Linux, live sources)
+    needs: validate
+    runs-on: ubuntu-24.04
+    container: swift:6.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y libsqlite3-dev
+      - name: swift test (offline suites + live Wikidata check)
+        working-directory: WorldFamilyTreeDNA
+        env: { WFT_LIVE_TESTS: "1" }
+        run: swift test 2>&1 | tee ../engine-linux.log
+      - name: Measured performance (release build, synthetic people)
+        working-directory: WorldFamilyTreeDNA
+        env: { WFT_PERF_SIZES: "1000,10000,50000" }
+        run: |
+          swift test -c release -Xswiftc -enable-testing --filter Performance 2>&1 | tee ../perf-linux.log
+          echo '### Measured on GitHub ubuntu-24.04 runner (not an iPhone)' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY; grep '^PERF' ../perf-linux.log >> $GITHUB_STEP_SUMMARY || true; echo '```' >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: engine-linux-logs, path: "*.log" }
+
+  ios:
+    name: iOS build, tests and IPA
+    needs: validate
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      HAS_SIGNING: ${{ secrets.IOS_CERT_P12_BASE64 != '' && secrets.IOS_PROVISION_PROFILE_BASE64 != '' && secrets.IOS_TEAM_ID != '' }}
+    defaults:
+      run:
+        working-directory: WorldFamilyTreeDNA
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          XC=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$XC" && xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version
+      - run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Engine tests on macOS (swift test)
+        run: swift test 2>&1 | tail -30
+
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys, re
+          d = json.load(sys.stdin)["devices"]
+          best = None
+          for rt, devs in d.items():
+              if "iOS" not in rt: continue
+              ver = tuple(int(x) for x in re.findall(r"\d+", rt.split("iOS")[-1]))
+              for x in devs:
+                  if not x["name"].startswith("iPhone"): continue
+                  pref = 2 if "16 Pro" in x["name"] else (1 if "Pro" in x["name"] else 0)
+                  key = (ver, pref)
+                  if best is None or key > best[0]: best = (key, x["udid"], x["name"], rt)
+          print(best[1]); print(best[2], best[3], file=sys.stderr)
+          ')
+          echo "udid=$UDID" >> $GITHUB_OUTPUT
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project WorldFamilyTreeDNA.xcodeproj -scheme WorldFamilyTreeDNA -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/dd build-for-testing 2>&1 | tee build/sim-build.log | grep -E 'error:|warning: unre|BUILD|\*\*' || true
+          if ! grep -q 'TEST BUILD SUCCEEDED' build/sim-build.log; then
+            grep -E '^/.*error:' build/sim-build.log | sort -u | head -80 | while read -r l; do echo "::error::$l"; done
+            exit 1
+          fi
+      - name: UI tests on the simulator (synthetic demo data)
+        run: |
+          set -o pipefail
+          xcodebuild -project WorldFamilyTreeDNA.xcodeproj -scheme WorldFamilyTreeDNA -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/dd -resultBundlePath build/UITests.xcresult test-without-building 2>&1 | tee build/ui-tests.log | grep -E "Test Case|error|failed|passed|\*\*" | tail -40
+
+      - name: Device build (Release archive, signing disabled)
+        run: |
+          set -o pipefail
+          xcodebuild -project WorldFamilyTreeDNA.xcodeproj -scheme WorldFamilyTreeDNA -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/WorldFamilyTreeDNA.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive 2>&1 | tee build/archive.log | tail -25
+          test -d build/WorldFamilyTreeDNA.xcarchive/Products/Applications/WorldFamilyTreeDNA.app
+      - name: Package unsigned IPA (requires signing before installation)
+        run: |
+          cd build
+          rm -rf Payload && mkdir Payload
+          cp -R WorldFamilyTreeDNA.xcarchive/Products/Applications/WorldFamilyTreeDNA.app Payload/
+          /usr/bin/zip -qry "$IPA_NAME" Payload
+          cat > SIGNING-REQUIRED.txt <<EOF
+          $IPA_NAME is UNSIGNED. It was built by GitHub Actions with code signing disabled.
+          iOS will refuse to install it until it is signed with an Apple certificate and a
+          provisioning profile that includes the bundle id com.zmftechnologies.worldfamilytreedna
+          (for example by re-signing it, or by configuring the IOS_* signing secrets in this
+          repository so CI produces a signed build). See WorldFamilyTreeDNA/docs/INSTALL.md.
+          EOF
+          shasum -a 256 "$IPA_NAME" > SHA256.txt
+          unzip -l "$IPA_NAME" | tail -3
+          file Payload/WorldFamilyTreeDNA.app/WorldFamilyTreeDNA
+          du -sh Payload/WorldFamilyTreeDNA.app
+          echo "### Unsigned IPA built: $IPA_NAME (signing required before installation)" >> $GITHUB_STEP_SUMMARY
+          cat SHA256.txt >> $GITHUB_STEP_SUMMARY
+      - name: Signed IPA (only when signing secrets are configured)
+        if: env.HAS_SIGNING == 'true'
+        env:
+          P12: ${{ secrets.IOS_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+          TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          EXPORT_METHOD: ${{ secrets.IOS_EXPORT_METHOD || 'development' }}
+        run: |
+          KC=$RUNNER_TEMP/sign.keychain-db; KCPW=$(uuidgen)
+          echo "$P12" | base64 --decode > $RUNNER_TEMP/cert.p12
+          echo "$PROFILE" | base64 --decode > $RUNNER_TEMP/profile.mobileprovision
+          security create-keychain -p "$KCPW" $KC && security set-keychain-settings -lut 21600 $KC && security unlock-keychain -p "$KCPW" $KC
+          security import $RUNNER_TEMP/cert.p12 -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k $KC
+          security set-key-partition-list -S apple-tool:,apple: -k "$KCPW" $KC
+          security list-keychain -d user -s $KC
+          PROFILE_NAME=$(security cms -D -i $RUNNER_TEMP/profile.mobileprovision | plutil -extract Name raw -)
+          UUID=$(security cms -D -i $RUNNER_TEMP/profile.mobileprovision | plutil -extract UUID raw -)
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          cp $RUNNER_TEMP/profile.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          sed -e "s/TEAM_ID/$TEAM_ID/" -e "s/PROFILE_NAME/$PROFILE_NAME/" -e "s/EXPORT_METHOD/$EXPORT_METHOD/" ExportOptions.plist > build/ExportOptions.plist
+          xcodebuild -project WorldFamilyTreeDNA.xcodeproj -scheme WorldFamilyTreeDNA -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath build/Signed.xcarchive DEVELOPMENT_TEAM=$TEAM_ID CODE_SIGN_STYLE=Manual \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" CODE_SIGN_IDENTITY="Apple Development" archive | tail -20
+          xcodebuild -exportArchive -archivePath build/Signed.xcarchive -exportOptionsPlist build/ExportOptions.plist -exportPath build/signed
+          mv build/signed/*.ipa build/WorldFamilyTreeDNA-V0.1.0-signed.ipa
+          codesign -dv --verbose=2 build/signed 2>&1 | head -5 || true
+          security delete-keychain $KC
+      - name: Collect UI test screenshots
+        if: always()
+        run: |
+          mkdir -p build/screenshots
+          if [ -d build/UITests.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path build/screenshots 2>/dev/null || true
+          fi
+          ls build/screenshots | head -20
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WorldFamilyTreeDNA-V0.1.0-unsigned-ipa
+          path: |
+            WorldFamilyTreeDNA/build/${{ env.IPA_NAME }}
+            WorldFamilyTreeDNA/build/SIGNING-REQUIRED.txt
+            WorldFamilyTreeDNA/build/SHA256.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_SIGNING == 'true'
+        with:
+          name: WorldFamilyTreeDNA-V0.1.0-signed-ipa
+          path: WorldFamilyTreeDNA/build/WorldFamilyTreeDNA-V0.1.0-signed.ipa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-build-logs-and-screenshots
+          path: |
+            WorldFamilyTreeDNA/build/*.log
+            WorldFamilyTreeDNA/build/screenshots
+            WorldFamilyTreeDNA/build/UITests.xcresult
+
+  release:
+    name: GitHub release (wftdna-v* tags only)
+    if: startsWith(github.ref, 'refs/tags/wftdna-v')
+    needs: [engine-linux, ios]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts, pattern: "WorldFamilyTreeDNA-*" }
+      - name: Create release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          find artifacts -type f -print
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --title "WorldFamilyTree DNA $GITHUB_REF_NAME — The Discovery of Humanity" \
+            --notes "Built by GitHub Actions. WorldFamilyTreeDNA-V0.1.0.ipa is UNSIGNED and must be signed before it can be installed on an iPhone (see SIGNING-REQUIRED.txt). A signed IPA is attached only when signing secrets were configured." \
+            $(find artifacts -type f)

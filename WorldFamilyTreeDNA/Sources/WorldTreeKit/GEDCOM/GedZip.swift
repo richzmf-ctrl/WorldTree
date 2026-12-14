@@ -7,7 +7,7 @@ import Compression
 /// Reading supports stored entries everywhere and deflated entries on Apple platforms (Compression framework).
 /// Writing produces stored (uncompressed) entries, which every zip reader accepts.
 public enum GedZip {
-    public struct Entry { public var name: String; public var data: Data }
+    public struct Entry { public var name: String; public var data: Data; public init(name: String, data: Data) { self.name = name; self.data = data } }
 
     public enum Failure: Error, CustomStringConvertible {
         case notZip, unsupportedCompression(Int), corrupt(String), noGedcom

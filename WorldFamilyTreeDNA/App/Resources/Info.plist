@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleDisplayName</key><string>WorldFamilyTree DNA</string>
+	<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key><true/>
+	<key>ITSAppUsesNonExemptEncryption</key><false/>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key><string>LaunchBackground</string>
+	</dict>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key><false/>
+	</dict>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>processing</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.zmftechnologies.worldfamilytreedna.research</string>
+		<string>com.zmftechnologies.worldfamilytreedna.refresh</string>
+	</array>
+	<key>UIFileSharingEnabled</key><false/>
+	<key>LSSupportsOpeningDocumentsInPlace</key><false/>
+	<key>NSFaceIDUsageDescription</key><string>Face ID keeps your family records, documents and DNA data locked when you leave the app.</string>
+	<key>NSMicrophoneUsageDescription</key><string>The microphone is used only while you hold the J.A.R.V.I.S. voice button, to turn your spoken question into text.</string>
+	<key>NSSpeechRecognitionUsageDescription</key><string>Speech recognition turns your spoken questions to J.A.R.V.I.S. into text. On-device recognition is used when your iPhone supports it.</string>
+	<key>NSPhotoLibraryUsageDescription</key><string>Choose family photos and scanned documents to store in your encrypted Family Vault.</string>
+	<key>NSCameraUsageDescription</key><string>Photograph historical documents to store them in your encrypted Family Vault and read their text on your device.</string>
+</dict>
+</plist>

@@ -128,6 +128,9 @@ public final class SharedDNAModel: @unchecked Sendable {
         return n
     }
 
+    /// True once every catalogued relationship has been simulated (estimates are then instant).
+    public var isWarm: Bool { lock.lock(); defer { lock.unlock() }; return Self.catalog.allSatisfy { cache[$0] != nil } }
+
     /// Simulates the estimator's whole catalogue (a few seconds the first time).
     public func warmUp() { for m in Self.catalog { _ = distribution(m) } }
 

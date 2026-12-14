@@ -44,6 +44,15 @@ public struct MatchImportReport: Sendable {
     public var segments = 0
     public var sharedPairs = 0
     public var problems: [String] = []
+    public var description: String {
+        var parts: [String] = []
+        if imported > 0 { parts.append("\(imported) match(es) imported") }
+        if segments > 0 { parts.append("\(segments) segment(s)") }
+        if sharedPairs > 0 { parts.append("\(sharedPairs) shared-match pair(s)") }
+        if skipped > 0 { parts.append("\(skipped) row(s) skipped") }
+        let head = parts.isEmpty ? "Nothing imported" : parts.joined(separator: ", ")
+        return problems.isEmpty ? head + "." : head + ". " + problems.prefix(3).joined(separator: " ")
+    }
 }
 
 public enum MatchImportError: Error, CustomStringConvertible {
