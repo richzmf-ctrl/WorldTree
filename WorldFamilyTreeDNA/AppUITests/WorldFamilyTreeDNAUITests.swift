@@ -40,7 +40,8 @@ final class WorldFamilyTreeDNAUITests: XCTestCase {
         screenshot(app, "04-jarvis")
 
         app.tabBars.buttons["Discover"].tap()
-        XCTAssertTrue(app.staticTexts["RoyalLines"].waitForExistence(timeout: 10))
+        let royal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'RoyalLines'")).firstMatch
+        XCTAssertTrue(royal.waitForExistence(timeout: 10))
         screenshot(app, "05-discover")
     }
 }
