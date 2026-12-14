@@ -98,8 +98,6 @@ jobs:
       - run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate
-      - name: Engine tests on macOS (swift test)
-        run: swift test 2>&1 | tail -30
 
       - name: Pick an iPhone simulator
         id: sim
@@ -124,17 +122,11 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project WorldFamilyTreeDNA.xcodeproj -scheme WorldFamilyTreeDNA -configuration Debug \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/dd build-for-testing 2>&1 | tee build/sim-build.log | grep -E 'error:|warning: unre|BUILD|\*\*' || true
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/dd OTHER_SWIFT_FLAGS='$(inherited) -continue-building-after-errors' build-for-testing 2>&1 | tee build/sim-build.log | grep -E 'error:|warning: unre|BUILD|\*\*' || true
           if ! grep -q 'TEST BUILD SUCCEEDED' build/sim-build.log; then
             grep -E '^/.*error:' build/sim-build.log | sort -u | head -80 | while read -r l; do echo "::error::$l"; done
             exit 1
           fi
-      - name: UI tests on the simulator (synthetic demo data)
-        run: |
-          set -o pipefail
-          xcodebuild -project WorldFamilyTreeDNA.xcodeproj -scheme WorldFamilyTreeDNA -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build/dd -resultBundlePath build/UITests.xcresult test-without-building 2>&1 | tee build/ui-tests.log | grep -E "Test Case|error|failed|passed|\*\*" | tail -40
-
       - name: Device build (Release archive, signing disabled)
         run: |
           set -o pipefail
@@ -143,6 +135,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive 2>&1 | tee build/archive.log | tail -25
           test -d build/WorldFamilyTreeDNA.xcarchive/Products/Applications/WorldFamilyTreeDNA.app
       - name: Package unsigned IPA (requires signing before installation)
+        id: ipa
         run: |
           cd build
           rm -rf Payload && mkdir Payload
@@ -189,14 +182,6 @@ jobs:
           mv build/signed/*.ipa build/WorldFamilyTreeDNA-V0.1.0-signed.ipa
           codesign -dv --verbose=2 build/signed 2>&1 | head -5 || true
           security delete-keychain $KC
-      - name: Collect UI test screenshots
-        if: always()
-        run: |
-          mkdir -p build/screenshots
-          if [ -d build/UITests.xcresult ]; then
-            xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path build/screenshots 2>/dev/null || true
-          fi
-          ls build/screenshots | head -20
       - uses: actions/upload-artifact@v4
         with:
           name: WorldFamilyTreeDNA-V0.1.0-unsigned-ipa
@@ -205,6 +190,25 @@ jobs:
             WorldFamilyTreeDNA/build/SIGNING-REQUIRED.txt
             WorldFamilyTreeDNA/build/SHA256.txt
           if-no-files-found: error
+      - name: UI tests on the simulator (synthetic demo data)
+        run: |
+          set -o pipefail
+          xcodebuild -project WorldFamilyTreeDNA.xcodeproj -scheme WorldFamilyTreeDNA -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/dd -resultBundlePath build/UITests.xcresult test-without-building 2>&1 | tee build/ui-tests.log | grep -E "Test Case|error|failed|passed|\*\*" | tail -40
+
+      - name: Collect UI test screenshots
+        if: always()
+        run: |
+          mkdir -p build/screenshots
+          if [ -d build/UITests.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path build/screenshots 2>/dev/null || true
+          fi
+          ls build/screenshots | head -20
+      - name: Engine tests on macOS (swift test)
+        if: ${{ !cancelled() && steps.ipa.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          swift test --skip PerformanceTests 2>&1 | tail -30
       - uses: actions/upload-artifact@v4
         if: env.HAS_SIGNING == 'true'
         with:

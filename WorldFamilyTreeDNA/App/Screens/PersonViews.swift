@@ -160,7 +160,7 @@ struct PersonDetailView: View {
             ForEach(parentRels) { r in
                 let ev = (try? model.store.evidence(forRelationship: r.id)) ?? []
                 if !ev.isEmpty {
-                    Text("Parent link: \((try? model.store.person(r.personA))??.displayName ?? "")").font(.caption.weight(.semibold))
+                    Text("Parent link: \((try? model.store.person(r.personA))?.displayName ?? "")").font(.caption.weight(.semibold))
                     ForEach(ev, id: \.0.id) { pair in citationRow(pair.0, source: pair.1) }
                 }
             }
@@ -288,7 +288,7 @@ struct PersonEditorView: View {
     }
 
     func relativeTitle(_ r: AddRelativeRequest) -> String {
-        let name = (try? model.store.person(r.personId))??.displayName ?? "this person"
+        let name = (try? model.store.person(r.personId))?.displayName ?? "this person"
         switch r.kind {
         case .father, .mother, .parent: return "\(r.kind.rawValue.capitalized) of \(name)"
         case .child: return "Child of \(name)"

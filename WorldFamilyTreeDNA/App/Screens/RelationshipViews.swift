@@ -93,7 +93,7 @@ struct BiologicalFamilyView: View {
                 if parents.isEmpty { Text("No parents recorded yet.").foregroundStyle(.secondary) }
                 ForEach(parents) { r in
                     NavigationLink(value: Route.person(r.personA)) {
-                        HStack { Text((try? model.store.person(r.personA))??.displayName ?? ""); Spacer(); TagBadge(text: r.parentType.label, color: r.parentType == .biological ? Theme.emerald : .blue) }
+                        HStack { Text((try? model.store.person(r.personA))?.displayName ?? ""); Spacer(); TagBadge(text: r.parentType.label, color: r.parentType == .biological ? Theme.emerald : .blue) }
                     }
                 }
             }

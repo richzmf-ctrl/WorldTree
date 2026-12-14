@@ -233,7 +233,7 @@ struct EvidenceCenterView: View {
             ForEach(links) { l in
                 let a = try? model.store.person(l.personA), b = try? model.store.person(l.personB)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(a??.displayName ?? "?") ⇄ \(b??.displayName ?? "?")").font(.subheadline)
+                    Text("\(a?.displayName ?? "?") ⇄ \(b?.displayName ?? "?")").font(.subheadline)
                     Text("\(l.score) points · \(l.state.rawValue) · \(l.rationale)").font(.caption2).foregroundStyle(.secondary)
                     if l.state == .proposed {
                         HStack {
@@ -251,7 +251,7 @@ struct EvidenceCenterView: View {
         Section("Merge history") {
             ForEach(Array(history.enumerated()), id: \.offset) { _, h in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Kept \((try? model.store.person(h.kept))??.displayName ?? h.kept)").font(.subheadline)
+                    Text("Kept \((try? model.store.person(h.kept))?.displayName ?? h.kept)").font(.subheadline)
                     Text("\(h.at)\(h.undone ? " · undone" : "")").font(.caption2).foregroundStyle(.secondary)
                     if !h.undone { Button("Undo merge") { model.perform { try IdentityMatcher(store: model.store).undoMerge(h.id) } }.font(.caption) }
                 }
