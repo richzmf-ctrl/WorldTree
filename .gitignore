@@ -11,3 +11,7 @@ ios/build/
 xcuserdata/
 DerivedData/
 TestResults/
+WorldFamilyTreeDNA/.build/
+WorldFamilyTreeDNA/build/
+WorldFamilyTreeDNA/*.xcodeproj
+WorldFamilyTreeDNA/.swiftpm/

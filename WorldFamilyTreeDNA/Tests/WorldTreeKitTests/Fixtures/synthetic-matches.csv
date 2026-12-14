@@ -1,0 +1,6 @@
+Name,Shared cM,Shared Segments,Longest Segment,Side,Notes
+"Fixture Match One",1750,45,180,Paternal,synthetic
+"Fixture Match Two",230,10,52,,synthetic
+"Fixture Match Three",150,7,40,,synthetic
+"Fixture Match Four",120,6,33,Maternal,synthetic
+Bad Row,not-a-number,,,,

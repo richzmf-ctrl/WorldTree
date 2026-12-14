@@ -1,0 +1,17 @@
+{"entities":{
+ "Q900000001":{"id":"Q900000001","labels":{"en":{"value":"Fixture Famous"}},"descriptions":{"en":{"value":"synthetic test entity"}},
+  "claims":{"P31":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"id":"Q5"}}}}],
+   "P21":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"id":"Q6581072"}}}}],
+   "P569":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"time":"+1900-05-01T00:00:00Z","precision":11,"calendarmodel":"http://www.wikidata.org/entity/Q1985727"}}}}],
+   "P22":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"id":"Q900000002"}}}}],
+   "P25":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"id":"Q900000003"}}}}]},"sitelinks":{}},
+ "Q900000002":{"id":"Q900000002","labels":{"en":{"value":"Fixture Father"}},"claims":{"P31":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"id":"Q5"}}}}],
+   "P21":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"id":"Q6581097"}}}}],
+   "P569":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"time":"+1870-00-00T00:00:00Z","precision":9}}}}],
+   "P22":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"id":"Q900000004"}}}}]},"sitelinks":{}},
+ "Q900000003":{"id":"Q900000003","labels":{"en":{"value":"Fixture Mother"}},"claims":{"P31":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"id":"Q5"}}}}],
+   "P21":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"id":"Q6581072"}}}}]},"sitelinks":{}},
+ "Q900000004":{"id":"Q900000004","labels":{"en":{"value":"Fixture Grandfather"}},"claims":{"P31":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"id":"Q5"}}}}],
+   "P21":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"id":"Q6581097"}}}}],
+   "P569":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"time":"-0044-00-00T00:00:00Z","precision":8}}}}]},"sitelinks":{}}
+}}
