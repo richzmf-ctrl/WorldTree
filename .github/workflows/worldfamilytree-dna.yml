@@ -97,7 +97,7 @@ jobs:
           sudo xcode-select -s "$XC" && xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version
       - run: brew install xcodegen
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: xcodegen generate && mkdir -p build
 
       - name: Pick an iPhone simulator
         id: sim
