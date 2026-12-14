@@ -33,10 +33,10 @@ final class PerformanceTests: XCTestCase {
             XCTAssertNotEqual(r.kind, .none)
             _ = time("cycle-check", n) { graph.findCycles() }
             _ = try time("name-search", n) { try s.searchPersons("Thomas", limit: 50) }
-            if n <= 10_000 {
-                _ = try time("evidencelock-check", n) { try EvidenceLock.check(store: s, treeIds: [tree]) }
-            }
-            print("PERF db-size \(n) \((try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? 0) bytes")
+            _ = try time("evidencelock-check", n) { try EvidenceLock.check(store: s, treeIds: [tree]) }
+            try s.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            let bytes = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? 0
+            print("PERF db-size(checkpointed) \(n) \(bytes) bytes")
         }
     }
 
@@ -48,9 +48,7 @@ final class PerformanceTests: XCTestCase {
             XCTAssertEqual(rep.individuals, n)
             let out = try time("gedcom-export", n) { try GedcomExporter(store: s).export(treeId: rep.treeId, options: .init()) }
             XCTAssertTrue(out.hasPrefix("0 HEAD"))
-            if n <= 10_000 {
-                _ = try time("duplicate-scan", n) { try IdentityMatcher(store: s).duplicatePairs(treeIds: [rep.treeId]) }
-            }
+            _ = try time("duplicate-scan", n) { try IdentityMatcher(store: s).duplicatePairs(treeIds: [rep.treeId]) }
         }
     }
 

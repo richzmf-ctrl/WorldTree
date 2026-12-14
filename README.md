@@ -9,6 +9,11 @@ WorldFamilyTree is a private genealogy and relationship-intelligence system made
 | **Windows headquarters** (`WorldFamilyTree.exe`) | A native WPF app for Windows 10/11 x64. It holds the SQLite database (FTS5 search), the research engine, J.A.R.V.I.S., the media pipeline, the Evolution Lab and a TLS API for the phone. It keeps working from the system tray when the window is closed. |
 | **iPhone companion** (`ios/`) | A native SwiftUI app with eight tabs: HOME, WORLD TREE, PEOPLE, CONNECTIONS, JARVIS, LIVE, EVOLUTION and SETTINGS. It pairs with headquarters over your Wi‑Fi or a private VPN, pins the PC's certificate, keeps its token in the Keychain, caches data for offline use and receives live updates over a WebSocket. |
 
+
+> **New: [WorldFamilyTree DNA 0.1.0](WorldFamilyTreeDNA/README.md)** is a standalone native iPhone app in `WorldFamilyTreeDNA/`.
+> - It runs fully on-device: SQLite, a local DNA engine, FameLines, J.A.R.V.I.S. and an encrypted vault.
+> - It has its own CI workflow, `worldfamilytree-dna.yml`, which builds an **unsigned** IPA that must be signed before installation.
+
 ## Highlights
 - **FameLines.** This works like ThruLines, but for famous people instead of DNA matches. It walks *every* documented ancestor with no generation ceiling, so it does not stop at 5th great‑grandparents or 40th. For each ancestor it shows the famous historical or modern people who descend from that ancestor. It shows both lines: you → ancestor, and ancestor → famous relative. It also gives the exact relationship, for example *"8th cousin 3 times removed"*. The "Extend FameLines" action starts a research run with unlimited depth that keeps pushing the frontier back.
 - **Exact relationship calculator.** It finds the lowest common ancestors and labels cousins, removals, half relations, double relations, adoptive, step, in-law and marriage relationships. Perspective mode adds a "CURRENT PERSPECTIVE: X" banner and a **Return to My Perspective** button.
