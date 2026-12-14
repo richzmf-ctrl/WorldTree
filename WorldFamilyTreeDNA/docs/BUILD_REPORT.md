@@ -10,8 +10,8 @@ Every number here comes from a real run. Nothing is extrapolated.
 |---|---|---|
 | WorldTreeKit, 60 XCTest tests | Linux container (Swift 6.1), this development environment | 60 run, 1 skipped (the live test, which needs network), 0 failures |
 | WorldTreeKit, 60 tests, with `WFT_LIVE_TESTS=1` | GitHub Actions `ubuntu-24.04`, `swift:6.1-noble` container | 60 run, 0 failures. `testLiveWikidata` passed against the real Wikidata API |
-| WorldTreeKit, `swift test` | GitHub Actions `macos-15`, Xcode 26.3 | passed |
-| iOS app, simulator build and UI test | GitHub Actions `macos-15`, Xcode 26.3, iPhone 16 Pro simulator (iOS 26.2) | see [CI status](#ci-status-of-the-ios-app) |
+| WorldTreeKit, `swift test --skip PerformanceTests` | GitHub Actions `macos-15`, Xcode 26.3 | 57 run, 1 skipped (live test), 0 failures |
+| iOS app: simulator build, UI test, device archive, IPA | GitHub Actions `macos-15`, Xcode 26.3, iPhone 16 Pro simulator (iOS 26.2) | all passed (run 49232743783); see [CI status](#ci-status-of-the-ios-app) |
 
 ## Performance (release build, synthetic people)
 
@@ -41,7 +41,7 @@ WFT_PERF_SIZES=1000,10000,50000,100000 swift test -c release -Xswiftc -enable-te
 | Duplicate-identity scan | 291 ms | 1.57 s | 5.79 s | 11.8 s |
 | Database file size | 1.8 MB | 15.0 MB | ≈74 MB ¹ | ≈149 MB ¹ |
 
-¹ For 1k and 10k the database was checkpointed before measuring. The 50k and 100k sizes come from an earlier run that measured the main file without a forced checkpoint, so they are approximate.
+¹ For 1k and 10k the database was checkpointed before measuring. The 50k and 100k sizes come from an earlier local run that measured the main file without a forced checkpoint, so they are approximate. The CI runner measured 74.3 MB at 50k with a checkpoint.
 
 | DNA operation | Size | Time |
 |---|---|---:|
@@ -49,14 +49,18 @@ WFT_PERF_SIZES=1000,10000,50000,100000 swift test -c release -Xswiftc -enable-te
 | Kit-to-kit comparison | 660,050 SNPs | 4.7 ms |
 | Inheritance model: 33 relationships × 1,500 simulated pairs | once per install; cached on disk afterwards | 5.3 s |
 
-**The same suite on the GitHub `ubuntu-24.04` runner** (release build, `PERF` lines in the job summary):
+**The same suite on the GitHub `ubuntu-24.04` runner** (run 49232743783, release build, sizes 1k/10k/50k; the `PERF` lines are in the job summary):
 
 | Operation | 10,000 | 50,000 |
 |---|---:|---:|
-| GEDCOM import | 1.37 s | 7.18 s |
-| GEDCOM export | 1.17 s | 6.31 s |
-
-On the same runner, the inheritance model took 4.23 s and the raw parse 538 ms.
+| Insert people and links | 493 ms | 3.31 s |
+| Graph load | 34.2 ms | 182 ms |
+| Relationship query | 4.0 ms | 19.1 ms |
+| EvidenceLock full check | 976 ms | 5.21 s |
+| GEDCOM import | 1.35 s | 7.07 s |
+| GEDCOM export | 1.14 s | 6.07 s |
+| Duplicate scan | 1.12 s | 4.41 s |
+| Database size (checkpointed) | 15.0 MB | 74.3 MB |
 
 ### Optimizations made during development (before → after, 10,000 people)
 
@@ -83,8 +87,8 @@ Workflow `.github/workflows/worldfamilytree-dna.yml` on branch `claude/worldfami
 | Repository validation (no signing material, no real DNA) | passed |
 | Linux engine tests and live source test | passed |
 | macOS engine tests | passed |
-| Simulator build | CI_SIM |
-| UI test (onboarding → demo → tree → J.A.R.V.I.S. → Discover) | CI_UI |
-| Device archive (Release, signing disabled) | CI_DEVICE |
-| Unsigned IPA `WorldFamilyTreeDNA-V0.1.0.ipa` | CI_IPA |
+| Simulator build | passed |
+| UI test (onboarding → demo → tree → J.A.R.V.I.S. → Discover) | passed: `testOnboardingDemoTreeAndJarvis`, 121 s on the iPhone 16 Pro simulator (iOS 26.2) |
+| Device archive (Release, signing disabled) | passed: arm64 Mach-O, app bundle 3.3 MB |
+| Unsigned IPA `WorldFamilyTreeDNA-V0.1.0.ipa` | produced: artifact `WorldFamilyTreeDNA-V0.1.0-unsigned-ipa` (≈1.5 MB zipped). **Unsigned; requires signing before installation** |
 | Signed IPA | not produced: no signing secrets are configured |
