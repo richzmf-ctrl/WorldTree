@@ -25,3 +25,10 @@ These are stated plainly. None of them is hidden behind fake behaviour.
 
 ## Scale
 - The graph is loaded into memory for each query. That is fine for hundreds of thousands of people on 16 GB of RAM, but trees with tens of millions of people would need a different design.
+
+## World Tree ThruLines (V0.2.0)
+- **No tree can list everyone descended from Adam and Eve.** ThruLines shows the people in your imported tree plus what JARVIS adds. JARVIS can grow the tree person by person (Wikidata or Claude research), but it does not invent links. Anyone with no recorded route to your tree stays unconnected.
+- **Legend and scripture lines are traditions, not proof.** The engine follows them because your file records them, and it labels every generation by its evidence. The route to Adam and Eve in a typical "biblical lines" GEDCOM passes through unproved bridges and published legend pedigrees. The app says so on every line that uses them.
+- **JARVIS research is unverified.** Every person it adds is marked as research (or with the scriptural, legendary or mythological class that Wikidata gives) until you confirm them with records. Name matching between research results and your tree uses normalised names and birth years within 15 years. Common biblical or royal names can occasionally match the wrong person: check the line it shows.
+- **In Claude**, the page cannot reach websites itself (the artifact sandbox blocks it), so JARVIS researches through Claude, using web search when your account allows it. **In the iPhone app**, JARVIS uses Wikidata directly. The page has not yet been run on a physical iPhone; CI checks that the app compiles and that the page is bundled.
+- The imported tree is stored only in the browser or app where you imported it. Import it once on each device.

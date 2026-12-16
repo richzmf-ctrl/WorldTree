@@ -23,8 +23,14 @@ Closing the window keeps headquarters running in the tray. Research continues wh
 
 ## 2. iPhone app
 Apple does not allow installing an app that is not signed. CI produces:
-- `WorldFamilyTree-0.1.0-unsigned.ipa` on every build. It is a genuine Payload/ archive and must be signed before it can be installed.
-- `WorldFamilyTree-0.1.0-signed.ipa` only when signing secrets are configured (see below).
+- `WorldFamilyTree-0.2.0-unsigned.ipa` on every build. It is a genuine Payload/ archive and must be signed before it can be installed.
+- `WorldFamilyTree-0.2.0-signed.ipa` only when signing secrets are configured (see below).
+
+**Fixed download link:** every push replaces the `ios-latest` pre-release, so the newest build is always at
+<https://github.com/richzmf-ctrl/WorldTree/releases/download/ios-latest/WorldFamilyTree-unsigned.ipa>
+(release page: <https://github.com/richzmf-ctrl/WorldTree/releases/tag/ios-latest>).
+
+The **THRULINES** tab works straight away without pairing. Tap the import button, pick your `.ged` file in Files, and your lines appear. Pairing with headquarters (below) unlocks the other tabs.
 
 Ways to get it onto your iPhone 16 Pro:
 - **Xcode (free Apple ID).** On a Mac, run `brew install xcodegen && cd ios && xcodegen generate`, then open `WorldFamilyTree.xcodeproj`. Pick your team under *Signing & Capabilities*, plug in the iPhone and press Run. Apps signed with a free account expire after 7 days.
