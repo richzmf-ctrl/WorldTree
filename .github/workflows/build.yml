@@ -26,6 +26,20 @@ jobs:
         if: always()
         with: { name: test-results-linux, path: "**/TestResults/*.trx" }
 
+  web-tests:
+    name: ThruLines engine (Node) + single-file page
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Engine tests (kinship, half/double/step/in-law, 150 and 20,000 generations, GEDCOM round trip, Wikidata connect)
+        run: node web/test/thrulines.test.js
+      - name: Build single-file page
+        run: node web/build-single.js WorldTree-ThruLines.html
+      - uses: actions/upload-artifact@v4
+        with: { name: WorldTree-ThruLines-web, path: WorldTree-ThruLines.html }
+
   worker-tests:
     name: AI worker (OCR, PDF, Whisper speech)
     runs-on: ubuntu-24.04
@@ -87,12 +101,14 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath build/WorldFamilyTree.xcarchive \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive | tail -40
           test -d build/WorldFamilyTree.xcarchive/Products/Applications/WorldFamilyTree.app
+          test -f build/WorldFamilyTree.xcarchive/Products/Applications/WorldFamilyTree.app/thrulines/index.html
+          test -f build/WorldFamilyTree.xcarchive/Products/Applications/WorldFamilyTree.app/thrulines/engine.js
       - name: Package unsigned IPA (Payload/WorldFamilyTree.app)
         run: |
           cd ios/build
           mkdir -p Payload && cp -R WorldFamilyTree.xcarchive/Products/Applications/WorldFamilyTree.app Payload/
-          /usr/bin/zip -qry WorldFamilyTree-0.1.0-unsigned.ipa Payload
-          unzip -l WorldFamilyTree-0.1.0-unsigned.ipa | head -20
+          /usr/bin/zip -qry WorldFamilyTree-0.2.0-unsigned.ipa Payload
+          unzip -l WorldFamilyTree-0.2.0-unsigned.ipa | grep -E "thrulines|WorldFamilyTree$" 
           file Payload/WorldFamilyTree.app/WorldFamilyTree
       - name: Signed IPA (only when signing secrets are configured)
         env:
@@ -117,7 +133,7 @@ jobs:
           xcodebuild -project WorldFamilyTree.xcodeproj -scheme WorldFamilyTree -configuration Release -destination 'generic/platform=iOS' \
             -archivePath build/Signed.xcarchive DEVELOPMENT_TEAM=$TEAM_ID CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" CODE_SIGN_IDENTITY="Apple Development" archive | tail -20
           xcodebuild -exportArchive -archivePath build/Signed.xcarchive -exportOptionsPlist build/ExportOptions.plist -exportPath build/signed
-          mv build/signed/*.ipa build/WorldFamilyTree-0.1.0-signed.ipa
+          mv build/signed/*.ipa build/WorldFamilyTree-0.2.0-signed.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: WorldFamilyTree-iOS
@@ -125,10 +141,34 @@ jobs:
             ios/build/*.ipa
             ios/WorldFamilyTree.xcodeproj
 
+  latest:
+    name: Rolling download (release "ios-latest")
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: [web-tests, ios]
+    runs-on: ubuntu-24.04
+    concurrency: { group: ios-latest-release, cancel-in-progress: false }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts }
+      - name: Replace the ios-latest pre-release with this build
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          IPA=$(find artifacts -name 'WorldFamilyTree-*-unsigned.ipa' | head -1)
+          cp "$IPA" WorldFamilyTree-unsigned.ipa
+          cp artifacts/WorldTree-ThruLines-web/WorldTree-ThruLines.html .
+          SIGNED=$(find artifacts -name 'WorldFamilyTree-*-signed.ipa' | head -1)
+          if [ -n "$SIGNED" ]; then cp "$SIGNED" WorldFamilyTree-signed.ipa; fi
+          sha256sum WorldFamilyTree-*.ipa WorldTree-ThruLines.html > SHA256SUMS.txt
+          gh release delete ios-latest --repo "$GITHUB_REPOSITORY" --cleanup-tag -y || true
+          gh release create ios-latest --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+            --title "WorldFamilyTree iPhone app (latest build)" \
+            --notes "Built automatically from ${GITHUB_REF_NAME} at ${GITHUB_SHA}. WorldFamilyTree-unsigned.ipa must be signed before it installs on an iPhone (AltStore, Sideloadly or Xcode with your Apple ID). WorldTree-ThruLines.html is the same ThruLines app as one file: open it in any browser." \
+            WorldFamilyTree-*.ipa WorldTree-ThruLines.html SHA256SUMS.txt
+
   release:
     name: GitHub release (tags only)
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [core-tests, worker-tests, windows, ios]
+    needs: [core-tests, worker-tests, web-tests, windows, ios]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
@@ -136,7 +176,7 @@ jobs:
       - name: Create release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          find artifacts -type f \( -name '*.exe' -o -name '*.ipa' -o -name 'SHA256.txt' \) -print
+          find artifacts -type f \( -name '*.exe' -o -name '*.ipa' -o -name 'SHA256.txt' -o -name '*.html' \) -print
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "WorldFamilyTree $GITHUB_REF_NAME — The Beginning of the World Tree" \
             --notes "Windows x64 single-file exe and iOS IPA built by CI. The unsigned IPA must be signed (e.g. with your Apple ID via Xcode/Sideloadly/AltStore) before installing on iPhone." \
-            $(find artifacts -type f \( -name '*.exe' -o -name '*.ipa' -o -name 'SHA256.txt' \))
+            $(find artifacts -type f \( -name '*.exe' -o -name '*.ipa' -o -name 'SHA256.txt' -o -name '*.html' \))

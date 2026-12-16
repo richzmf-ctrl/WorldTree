@@ -13,7 +13,7 @@ struct WorldFamilyTreeApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if state.paired { RootTabs() } else { PairingView() }
+                if state.paired { RootTabs() } else { StandaloneTabs() }
             }
             .environmentObject(state)
             .environmentObject(live)
@@ -114,6 +114,7 @@ struct RootTabs: View {
     var body: some View {
         TabView(selection: $state.selectedTab) {
             HomeView().tabItem { Label("HOME", systemImage: "house") }.tag(0)
+            ThruLinesView().tabItem { Label("THRULINES", systemImage: "tree") }.tag(8)
             WorldTreeView().tabItem { Label("WORLD TREE", systemImage: "point.3.connected.trianglepath.dotted") }.tag(1)
             PeopleView().tabItem { Label("PEOPLE", systemImage: "person.2") }.tag(2)
             ConnectionsView().tabItem { Label("CONNECTIONS", systemImage: "link") }.tag(3)
@@ -121,6 +122,16 @@ struct RootTabs: View {
             LiveView().tabItem { Label("LIVE", systemImage: "dot.radiowaves.left.and.right") }.tag(5)
             EvolutionView().tabItem { Label("EVOLUTION", systemImage: "wand.and.stars") }.tag(6)
             SettingsView().tabItem { Label("SETTINGS", systemImage: "gearshape") }.tag(7)
+        }
+    }
+}
+
+/// Without a headquarters PC the app still works: ThruLines runs entirely on the iPhone.
+struct StandaloneTabs: View {
+    var body: some View {
+        TabView {
+            ThruLinesView().tabItem { Label("THRULINES", systemImage: "tree") }
+            PairingView().tabItem { Label("CONNECT PC", systemImage: "desktopcomputer") }
         }
     }
 }

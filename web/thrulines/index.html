@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World Tree ThruLines</title>
+<meta name="claude:search" content="A family tree explorer that works like ThruLines with no generation limit. Import a GEDCOM file to see every ancestor back to the oldest one recorded, each cousin, aunt and uncle with the exact relationship and times removed, and step and in-law relations. Each line is colored by evidence: documented, unproved, scripture, legend or mythology. A JARVIS assistant searches the tree and researches people online to connect them to it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1d15);--ink:light-dark(#10241a,#e8f1eb);--soft:light-dark(#4d6157,#a9bdb1);
+--band:light-dark(#134e36,#0f3b29);--bandInk:#f1f7f3;--panel:light-dark(#f2f7f3,#11281e);--line:light-dark(#d5e2da,#23473a);
+--acc:#e8572f;--accInk:#fff;
+--documented:#2e9d62;--conditional:#d99a1e;--researched:#1f8fd6;--scriptural:#4b6fe0;--legend:#9b5de5;--myth:#e0459b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,6vw,52px)}h2{font-size:clamp(24px,3.6vw,34px)}h3{font-size:19px}
+a{color:inherit}
+button,select,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.band{padding-block:clamp(22px,4vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--band);color:var(--bandInk)}
+header .who{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:18px}
+header .who label{font-size:14px;opacity:.85;display:block}
+header select{background:#0e3a28;color:#fff;border-color:#2f6b52;max-width:360px}
+.finding{font-size:clamp(20px,3vw,28px);font-family:Fraunces,Georgia,serif;margin:6px 0 14px;max-width:30ch}
+.finding b{color:#ffb59e}
+.ribbon{display:flex;height:56px;border-radius:12px;overflow:hidden;background:#0e3a28;margin:10px 0 6px}
+.ribbon div{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;padding:0 4px}
+.rlegend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.rlegend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}
+.steps{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;scroll-snap-type:x mandatory}
+.steps button{flex:none;scroll-snap-align:start;background:#0e3a28;border-color:#2f6b52;color:#fff;text-align:left;line-height:1.2;padding:8px 12px;border-left:5px solid var(--c)}
+.steps small{display:block;opacity:.8;font-size:13px}
+.stats{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:14px}
+.stats div{font-size:14px;opacity:.9}.stats b{display:block;font-size:30px;font-family:Fraunces,Georgia,serif;opacity:1}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;max-width:1240px;margin:0 auto;padding:6px max(5vw,16px)}
+nav a{flex:none;text-decoration:none;padding:10px 14px;border-radius:10px;font-weight:600;font-size:15px;color:var(--soft)}
+nav a[aria-current=page]{background:var(--band);color:#fff}
+.scroll{overflow-x:auto}
+section[data-view]{display:none}section[data-view].on{display:block}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0 0 16px}
+.tools>*{flex:1 1 200px}.tools>button{flex:0 0 auto}
+.tools label{font-size:14px;color:var(--soft);display:block}
+.gen{margin:22px 0 8px;font-size:14px;color:var(--soft);font-weight:600;border-bottom:1px solid var(--line);padding-bottom:4px}
+.anc{border:1px solid var(--line);border-radius:12px;margin:8px 0;background:var(--panel);border-left:6px solid var(--c)}
+.anc>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 14px;align-items:center}
+.anc>summary::-webkit-details-marker{display:none}
+.nm{font-weight:600}.sub{color:var(--soft);font-size:14px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--ink);white-space:nowrap}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.count{font-weight:600;color:var(--acc);white-space:nowrap}
+.body{padding:0 14px 14px}
+.chain{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:14px;margin:6px 0 12px}
+.chain button{min-height:32px;padding:2px 10px;border-left:4px solid var(--c);font-size:14px}
+.chain i{color:var(--soft);font-style:normal}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--soft);font-weight:600}
+td button.link,button.link{min-height:0;padding:0;border:0;background:none;color:inherit;font-weight:600;text-align:left;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.rail{list-style:none;margin:0;padding:0}
+.rail li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;position:relative;padding:6px 0}
+.rail li::before{content:"";position:absolute;left:27px;top:0;bottom:0;width:4px;background:var(--c)}
+.rail .g{position:relative;z-index:1;width:56px;height:30px;border-radius:15px;background:var(--c);color:#fff;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.bars div{display:grid;grid-template-columns:7em minmax(0,1fr) 3.5em;gap:8px;align-items:center;font-size:14px;margin:3px 0}
+.bars i{display:block;height:14px;border-radius:4px;background:var(--documented)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.answer{font-family:Fraunces,Georgia,serif;font-size:clamp(22px,3vw,30px);margin:4px 0 10px}
+.note{font-size:14px;color:var(--soft)}
+.warn{border-left:5px solid var(--conditional);padding:10px 14px;background:var(--panel);border-radius:8px;font-size:15px;margin:12px 0}
+.empty{text-align:center;padding:40px 16px}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:28px 16px;text-align:center;margin:16px 0}
+.drop.over{border-color:var(--acc)}
+.chat{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.msg{padding:10px 14px;border-radius:14px;max-width:780px;white-space:pre-wrap}
+.msg.me{align-self:flex-end;background:var(--band);color:#fff}
+.msg.ai{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.sugg{display:flex;flex-wrap:wrap;gap:8px}
+.sugg button{min-height:38px;font-size:15px}
+dialog{border:0;border-radius:18px;padding:0;width:min(640px,94vw);max-height:88vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0008}
+dialog::backdrop{background:#0009}
+dialog .hd{background:var(--band);color:#fff;padding:18px 18px 14px;position:sticky;top:0}
+dialog .bd{padding:16px 18px;overflow:auto}
+dialog .x{float:right;background:transparent;border-color:#ffffff55;color:#fff}
+.kv{display:grid;grid-template-columns:8em minmax(0,1fr);gap:4px 12px;font-size:15px}
+.kv dt{color:var(--soft)}.kv dd{margin:0}
+.pre{white-space:pre-wrap;font-size:14px;color:var(--soft)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--band);color:#fff;padding:10px 16px;border-radius:10px;z-index:20;display:none}
+footer{font-size:14px;color:var(--soft)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft);font-size:13px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div class="who">
+      <h1>World Tree ThruLines</h1>
+      <div id="homeBox" hidden>
+        <label for="home">Perspective</label>
+        <select id="home"></select>
+      </div>
+    </div>
+    <div id="hero">
+      <p class="finding">Every line from you and your parents, back as far as the records, scripture and legends go.</p>
+      <p>Import your family tree as a GEDCOM file (from Ancestry, FamilySearch, MyHeritage or any genealogy program) to start.</p>
+    </div>
+  </div>
+</header>
+<nav aria-label="Views"><div class="scroll" id="tabs">
+  <a href="#thrulines">ThruLines</a><a href="#line">Line to the first ancestor</a><a href="#relatives">All relatives</a><a href="#calc">Relationship finder</a><a href="#descendants">Descendants</a><a href="#jarvis">JARVIS</a><a href="#data">My data</a>
+</div></nav>
+
+<main class="band"><div class="wrap">
+  <section data-view="thrulines">
+    <div class="tools">
+      <div><label for="tlSide">Side</label><select id="tlSide"><option value="">Both parents</option></select></div>
+      <div><label for="tlFind">Find an ancestor</label><input id="tlFind" type="search" placeholder="Name or year"></div>
+      <div><label for="tlLayer">Evidence</label><select id="tlLayer"><option value="">Every layer</option></select></div>
+      <div><label for="tlOnly">Show</label><select id="tlOnly"><option value="">All ancestors</option><option value="rel">Only ancestors with relatives</option></select></div>
+    </div>
+    <div id="tlList"></div>
+  </section>
+
+  <section data-view="line">
+    <div class="tools">
+      <div><label for="lineTo">Line from you to</label><select id="lineTo"></select></div>
+      <button id="lineCopy">Copy line</button>
+    </div>
+    <div id="lineOut"></div>
+  </section>
+
+  <section data-view="relatives">
+    <div class="tools">
+      <div><label for="rlKind">Relationship type</label><select id="rlKind"><option value="blood">Blood relatives</option><option value="">Blood, step and in-law</option><option value="step">Step</option><option value="in-law">In-law and spouses</option><option value="adoptive">Adoptive</option></select></div>
+      <div><label for="rlFind">Search</label><input id="rlFind" type="search" placeholder="Name, relationship, year"></div>
+      <div><label for="rlSort">Sort</label><select id="rlSort"><option value="close">Closest first</option><option value="name">Name</option><option value="old">Oldest first</option></select></div>
+    </div>
+    <div id="rlOut"></div>
+  </section>
+
+  <section data-view="calc">
+    <div class="grid2">
+      <div><label for="cA">Person A</label><input id="cA" list="peopleList" placeholder="Start typing a name"></div>
+      <div><label for="cB">Person B</label><input id="cB" list="peopleList" placeholder="Start typing a name"></div>
+    </div>
+    <datalist id="peopleList"></datalist>
+    <div id="calcOut" style="margin-top:18px"></div>
+  </section>
+
+  <section data-view="descendants">
+    <div class="tools">
+      <div><label for="dsFrom">Descendants of</label><select id="dsFrom"></select></div>
+      <div><label for="dsFind">Search</label><input id="dsFind" type="search" placeholder="Name or relationship"></div>
+    </div>
+    <div id="dsOut"></div>
+  </section>
+
+  <section data-view="jarvis">
+    <h2>JARVIS</h2>
+    <p class="note" id="jvMode"></p>
+    <div class="grid2">
+      <div class="card">
+        <h3>Find anyone and connect them</h3>
+        <p class="note">Name any person: historical, royal, biblical, legendary or famous. JARVIS researches their ancestry upward until it reaches someone in your tree, adds that line as <b>researched, unverified</b>, and shows how they are related to you.</p>
+        <form id="findForm"><div class="tools"><div><label for="findName">Person</label><input id="findName" placeholder="Name (and a year or title helps)"></div><button class="pri">Research</button></div></form>
+        <div id="findOut"></div>
+      </div>
+      <div class="card">
+        <h3>Ask about your tree</h3>
+        <p class="note">Questions such as "How am I related to Charlemagne?" or "Who are my closest cousins on my father's side?"</p>
+        <div class="sugg" id="askSugg"></div>
+        <div class="chat" id="chat"></div>
+        <form id="askForm"><div class="tools"><div><label for="ask">Question</label><input id="ask" placeholder="Ask JARVIS"></div><button class="pri">Ask</button></div></form>
+      </div>
+    </div>
+  </section>
+
+  <section data-view="data">
+    <h2>My data</h2>
+    <div class="drop" id="drop">
+      <p><b>Import a GEDCOM file</b> (.ged). It stays on this device: it is read here and saved only in this browser or app.</p>
+      <input type="file" id="file" aria-label="GEDCOM file">
+    </div>
+    <div id="dataInfo"></div>
+    <div class="tools" style="margin-top:12px">
+      <button id="exportBtn">Export tree with research (GEDCOM)</button>
+      <button id="copyBtn">Copy GEDCOM text</button>
+      <button id="clearRes">Remove research additions</button>
+      <button id="clearAll">Remove this tree from this device</button>
+    </div>
+    <div id="resList"></div>
+    <h3 style="margin-top:24px">How the evidence layers work</h3>
+    <div id="layerHelp"></div>
+  </section>
+</div></main>
+
+<footer class="band"><div class="wrap">
+  World Tree ThruLines · part of WorldFamilyTree · relationships are calculated from the tree you import, and each line shows the evidence it rests on. Legend, scripture and mythology lines are traditions, not proof of biological descent.
+</div></footer>
+
+<dialog id="pd"><div class="hd"><button class="x" id="pdX" aria-label="Close">Close</button><h2 id="pdName"></h2><div id="pdRel"></div></div><div class="bd" id="pdBody"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="engine.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const L = WT.LAYERS;
+const layerColor = l => `var(--${l || 'documented'})`;
+const pill = l => `<span class="pill" style="--c:${layerColor(l)}">${esc(L[l]?.label || l)}</span>`;
+const S = { text: null, tree: null, g: null, home: null, additions: { people: {}, links: [], spouses: [] }, tl: null, rel: null, filename: '' };
+const toast = msg => { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 3500); };
+
+// ------------------------------------------------------------ storage (IndexedDB, falls back to memory)
+const store = {
+  db: null,
+  async open() {
+    if (this.db !== null) return this.db;
+    this.db = await new Promise(res => {
+      try {
+        const r = indexedDB.open('worldtree-thrulines', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => res(r.result); r.onerror = () => res(false);
+      } catch { res(false); }
+    });
+    return this.db;
+  },
+  async get(k) { const db = await this.open(); if (!db) return null; return new Promise(res => { try { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result ?? null); q.onerror = () => res(null); } catch { res(null); } }); },
+  async set(k, v) { const db = await this.open(); if (!db) return; try { db.transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch {} },
+};
+const save = () => { store.set('gedcom', S.text); store.set('filename', S.filename); store.set('home', S.home); store.set('additions', S.additions); };
+
+// ------------------------------------------------------------ helpers
+const P = id => S.g.people.get(id);
+const years = p => p ? (p.by != null || p.dy != null ? `${p.by != null ? fmtY(p.by) : '?'}–${p.dy != null ? fmtY(p.dy) : ''}` : '') : '';
+const fmtY = y => y < 0 ? (-y) + ' BC' : String(y);
+const who = id => { const p = P(id); return p ? `<button class="link" data-p="${esc(id)}">${esc(p.name)}</button>` : ''; };
+const genWord = n => n === 1 ? 'Parents' : n === 2 ? 'Grandparents' : n === 3 ? 'Great-grandparents' : `${n - 2 === 2 ? '2nd' : ordinal(n - 2)} great-grandparents`;
+const ordinal = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
+const sideName = id => id ? (P(id)?.sex === 'F' ? "Mother's side" : P(id)?.sex === 'M' ? "Father's side" : P(id).name + "'s side") : '';
+
+function rebuild() {
+  S.g = WT.buildGraph(S.tree, S.additions);
+  if (!S.g.people.has(S.home)) S.home = S.g.people.keys().next().value;
+  S.tl = WT.thruLines(S.g, S.home);
+  S.rel = WT.allRelatives(S.g, S.home);
+}
+
+function load(text, filename) {
+  const tree = WT.parseGedcom(text);
+  if (!tree.people.size) { toast('No people found in that file. Is it a GEDCOM (.ged) file?'); return false; }
+  S.text = text; S.tree = tree; S.filename = filename || S.filename;
+  if (!S.home || !tree.people.has(S.home) && !S.additions.people[S.home]) S.home = tree.people.keys().next().value;
+  rebuild();
+  return true;
+}
+
+// ------------------------------------------------------------ header / hero
+function deepest() {
+  if (!S.tl.length) return null;
+  const adam = S.tl.find(e => /^adam$/i.test(P(e.id).name)) || S.tl.find(e => /^eve$/i.test(P(e.id).name));
+  return adam || S.tl.reduce((a, b) => b.gen > a.gen ? b : a);
+}
+// "38 unproved link, 75 legend, 25 scripture": totals per layer in line order
+const layerSum = (layers, skipDoc) => { const t = new Map(); for (const s of layers) t.set(s.layer, (t.get(s.layer) || 0) + s.count); return [...t].filter(([l]) => !skipDoc || l !== 'documented').map(([l, n]) => `${n} ${L[l].label.toLowerCase()}`).join(', '); };
+function ribbon(layers, total) {
+  return `<div class="ribbon" role="img" aria-label="${esc(layers.map(s => `${s.count} ${L[s.layer].label}`).join(', '))}">` +
+    layers.map(s => `<div style="width:${(s.count / total * 100).toFixed(2)}%;background:${layerColor(s.layer)}" title="${esc(L[s.layer].label)}: ${s.count} generations">${s.count / total > .07 ? s.count : ''}</div>`).join('') + '</div>';
+}
+function renderHeader() {
+  const sel = $('#home');
+  const opts = [...S.g.people.values()].filter(p => p.source === 'gedcom').sort((a, b) => a.name.localeCompare(b.name));
+  sel.innerHTML = opts.map(p => `<option value="${esc(p.id)}"${p.id === S.home ? ' selected' : ''}>${esc(p.name)}${p.by != null ? ' (' + esc(fmtY(p.by)) + ')' : ''}</option>`).join('');
+  $('#homeBox').hidden = false;
+  const me = P(S.home), d = deepest();
+  const blood = S.rel.filter(r => r.kind === 'blood' && r.down > 0).length;
+  const maxGen = S.tl.reduce((m, e) => Math.max(m, e.gen), 0);
+  let html = '';
+  if (d) {
+    const label = WT.ancestorLabel(d.gen, P(d.id).sex);
+    const totals = {}; for (const s of d.layers) totals[s.layer] = (totals[s.layer] || 0) + s.count;
+    const milestones = d.line.filter((id, i) => i === 0 || i === 1 || i === d.line.length - 1 || P(id).layer !== P(d.line[i - 1]).layer);
+    html += `<p class="finding">${esc(P(d.id).name)} is ${esc(me.name)}'s <b>${esc(label)}</b>, ${d.gen} generations back through ${esc(sideName(d.side).toLowerCase())}.</p>`;
+    html += ribbon(d.layers, d.gen);
+    html += `<div class="rlegend">${Object.entries(totals).map(([l, n]) => `<span style="--c:${layerColor(l)}">${esc(L[l].label)}: ${n} generation${n === 1 ? '' : 's'}</span>`).join('')}</div>`;
+    html += `<div class="steps" aria-label="Milestones on the line">${milestones.map(id => { const g = S.tl.find(e => e.id === id)?.gen || 0; return `<button data-p="${esc(id)}" style="--c:${layerColor(id === S.home ? 'documented' : P(id).layer)}">${esc(P(id).name)}<small>${g ? 'generation ' + g : 'you'}${years(P(id)) ? ' · ' + esc(years(P(id))) : ''}</small></button>`; }).join('')}</div>`;
+  } else {
+    html += `<p class="finding">${esc(me.name)} has no recorded parents yet in this tree.</p>`;
+  }
+  html += `<div class="stats"><div><b>${S.tl.length.toLocaleString()}</b>ancestors</div><div><b>${maxGen}</b>generations deep</div><div><b>${blood.toLocaleString()}</b>blood relatives off the direct line</div><div><b>${S.rel.filter(r => r.kind !== 'blood').length.toLocaleString()}</b>step, adoptive and in-law</div></div>`;
+  $('#hero').innerHTML = html;
+}
+
+// ------------------------------------------------------------ ThruLines
+function renderThru() {
+  const side = $('#tlSide').value, q = $('#tlFind').value.trim().toLowerCase(), lay = $('#tlLayer').value, only = $('#tlOnly').value;
+  let list = S.tl.filter(e => (!side || e.side === side) && (!lay || e.weakest === lay) && (!only || e.relatives.length));
+  if (q) list = list.filter(e => (P(e.id).name + ' ' + years(P(e.id))).toLowerCase().includes(q));
+  if (!list.length) { $('#tlList').innerHTML = '<p class="empty">No ancestors match.</p>'; return; }
+  const shown = list.slice(0, S.tlLimit || 300);
+  let html = '', gen = -1;
+  for (const e of shown) {
+    const p = P(e.id);
+    if (e.gen !== gen) { gen = e.gen; html += `<div class="gen">Generation ${gen} · ${esc(genWord(gen))}</div>`; }
+    html += `<details class="anc" data-id="${esc(e.id)}" style="--c:${layerColor(e.weakest)}"><summary><div><div class="nm">${esc(p.name)}</div><div class="sub">${esc(WT.ancestorLabel(e.gen, p.sex))}${years(p) ? ' · ' + esc(years(p)) : ''} · ${esc(sideName(e.side))}</div></div><div style="text-align:right">${e.relatives.length ? `<div class="count">${e.relatives.length} relative${e.relatives.length === 1 ? '' : 's'}</div>` : ''}${pill(e.weakest)}</div></summary><div class="body"></div></details>`;
+  }
+  if (list.length > shown.length) html += `<p><button id="tlMore">Show ${Math.min(300, list.length - shown.length)} more of ${list.length - shown.length}</button></p>`;
+  $('#tlList').innerHTML = html;
+}
+function chain(ids) {
+  return '<div class="chain">' + ids.map((id, i) => `${i ? '<i>→</i>' : ''}<button data-p="${esc(id)}" style="--c:${layerColor(P(id).layer)}">${esc(P(id).name)}</button>`).join('') + '</div>';
+}
+function fillAncestor(det) {
+  const e = S.tl.find(x => x.id === det.dataset.id), body = det.querySelector('.body');
+  if (!e || body.dataset.done) return;
+  body.dataset.done = 1;
+  let html = `<p class="note">Your line, ${e.gen} generation${e.gen === 1 ? '' : 's'}:</p>` + (e.line.length > 40 ? chain(e.line.slice(0, 20)) + `<p class="note">… ${e.line.length - 40} more generations …</p>` + chain(e.line.slice(-20)) : chain(e.line));
+  html += ribbon(e.layers, Math.max(1, e.gen)).replace('class="ribbon"', 'class="ribbon" style="height:22px"');
+  if (e.relatives.length) {
+    html += `<p class="note">${e.relatives.length} relative${e.relatives.length === 1 ? ' descends' : 's descend'} from ${esc(P(e.id).name)}${e.gen > 1 ? ' and share this ancestor with you' : ''}:</p>`;
+    html += `<div class="scroll"><table class="stack"><thead><tr><th>Relative</th><th>Relationship to you</th><th>Born–died</th><th>Weakest link</th></tr></thead><tbody>` +
+      e.relatives.map(r => `<tr><td>${who(r.id)}</td><td>${esc(r.label)}</td><td>${esc(years(P(r.id)))}</td><td>${pill(r.weakest)}</td></tr>`).join('') + '</tbody></table></div>';
+  } else html += `<p class="note">No other descendants of this ancestor are in the tree yet. JARVIS can research more on the person's page.</p>`;
+  html += `<p><button data-p="${esc(e.id)}">Open ${esc(P(e.id).name)}</button> <button data-desc="${esc(e.id)}">All descendants</button></p>`;
+  body.innerHTML = html;
+}
+
+// ------------------------------------------------------------ line view
+function renderLineSelect() {
+  const d = deepest();
+  $('#lineTo').innerHTML = [...S.tl].sort((a, b) => b.gen - a.gen).map(e => `<option value="${esc(e.id)}"${d && e.id === d.id ? ' selected' : ''}>${esc(P(e.id).name)} · generation ${e.gen}</option>`).join('');
+}
+function renderLine() {
+  const e = S.tl.find(x => x.id === $('#lineTo').value);
+  if (!e) { $('#lineOut').innerHTML = '<p class="empty">Choose an ancestor.</p>'; return; }
+  const p = P(e.id);
+  let html = `<p class="answer">${esc(p.name)} is your ${esc(WT.ancestorLabel(e.gen, p.sex))}</p>` + ribbon(e.layers, Math.max(1, e.gen));
+  if (e.weakest !== 'documented') html += `<div class="warn">Generations on this line that are not documented: ${esc(layerSum(e.layers, true))}. It shows what the records and traditions in your tree say, not proven biological descent.</div>`;
+  html += '<ol class="rail">' + e.line.map((id, i) => { const q = P(id); return `<li style="--c:${layerColor(i ? q.layer : 'documented')}"><span class="g">${i || 'You'}</span><div>${who(id)} <span class="sub">${esc(i ? WT.ancestorLabel(i, q.sex) : 'you')}${years(q) ? ' · ' + esc(years(q)) : ''}${q.birth?.place ? ' · ' + esc(q.birth.place) : ''}</span>${i ? ' ' + pill(q.layer) : ''}</div></li>`; }).join('') + '</ol>';
+  $('#lineOut').innerHTML = html;
+}
+function lineText() {
+  const e = S.tl.find(x => x.id === $('#lineTo').value); if (!e) return '';
+  return e.line.map((id, i) => `${i}. ${P(id).name}${years(P(id)) ? ' (' + years(P(id)) + ')' : ''} – ${i ? WT.ancestorLabel(i, P(id).sex) : 'me'} [${L[i ? P(id).layer : 'documented'].label}]`).join('\n');
+}
+
+// ------------------------------------------------------------ relatives
+function renderRel() {
+  const kind = $('#rlKind').value, q = $('#rlFind').value.trim().toLowerCase(), sort = $('#rlSort').value;
+  let list = S.rel.filter(r => !kind || r.kind === kind || (kind === 'in-law' && r.kind === 'spouse'));
+  if (q) list = list.filter(r => (P(r.id).name + ' ' + r.label + ' ' + years(P(r.id))).toLowerCase().includes(q));
+  list.sort(sort === 'name' ? (a, b) => P(a.id).name.localeCompare(P(b.id).name) : sort === 'old' ? (a, b) => (P(a.id).by ?? 1e9) - (P(b.id).by ?? 1e9) : (a, b) => ((a.up ?? 99) + (a.down ?? 99)) - ((b.up ?? 99) + (b.down ?? 99)));
+  const shown = list.slice(0, S.rlLimit || 300);
+  $('#rlOut').innerHTML = `<p class="note">${list.length.toLocaleString()} ${list.length === 1 ? 'person' : 'people'}</p>` + (list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Relationship to you</th><th>Born–died</th><th>Type</th></tr></thead><tbody>` +
+    shown.map(r => `<tr><td>${who(r.id)}</td><td>${esc(r.label)}${r.lines > 1 ? ` <span class="sub">(${r.lines} lines)</span>` : ''}</td><td>${esc(years(P(r.id)))}</td><td>${r.kind === 'blood' ? pill(r.weakest) : esc(r.kind)}</td></tr>`).join('') + '</tbody></table></div>' : '') +
+    (list.length > shown.length ? `<p><button id="rlMore">Show more (${list.length - shown.length} left)</button></p>` : '');
+}
+
+// ------------------------------------------------------------ relationship finder
+const byLabel = new Map();
+function fillPeopleList() {
+  byLabel.clear();
+  $('#peopleList').innerHTML = [...S.g.people.values()].map(p => { const k = p.name + (years(p) ? ' (' + years(p) + ')' : ''); byLabel.set(k, p.id); return `<option value="${esc(k)}"></option>`; }).join('');
+}
+const resolve = v => byLabel.get(v) || WT.search(S.g, v, 1)[0]?.id || null;
+function personLabel(id) { const p = P(id); return p.name + (years(p) ? ' (' + years(p) + ')' : ''); }
+function renderCalc() {
+  const a = resolve($('#cA').value), b = resolve($('#cB').value);
+  if (!a || !b) { $('#calcOut').innerHTML = '<p class="note">Choose two people.</p>'; return; }
+  const r = WT.relate(S.g, a, b);
+  let html = `<p class="answer">${esc(P(b).name)} is ${esc(P(a).name)}'s ${esc(r.label)}</p>`;
+  if (r.blood.length > 1) html += `<p class="note">${r.blood.length} separate blood lines connect them (pedigree collapse or double relationship). Each is shown.</p>`;
+  for (const l of r.blood) {
+    const names = l.ancestors.map(id => P(id).name).join(' and ');
+    html += `<div class="card" style="margin:12px 0"><h3>${esc(l.label)}${l.half ? ' (shares one ancestor, not a couple)' : ''}</h3><p class="note">Common ancestor${l.ancestors.length > 1 ? 's' : ''}: ${esc(names)} · ${l.up} generation${l.up === 1 ? '' : 's'} up from ${esc(P(a).name)}, ${l.down} down to ${esc(P(b).name)}</p>${ribbon(l.layers, Math.max(1, l.layers.reduce((s, x) => s + x.count, 0))).replace('class="ribbon"', 'class="ribbon" style="height:22px"')}<div class="grid2"><div><p class="note">${esc(P(a).name)}'s line</p>${chain(l.pathA)}</div><div><p class="note">${esc(P(b).name)}'s line</p>${chain(l.pathB)}</div></div></div>`;
+  }
+  for (const o of r.other) html += `<div class="card" style="margin:12px 0"><h3>${esc(o.label)}</h3><p class="note">${esc({ step: 'Step relationship, through a marriage. Not blood.', 'in-law': 'Related by marriage. Not blood.', spouse: 'Married or partners.', adoptive: 'Through an adoption. A legal, not biological, relationship.', adopted: 'Adoption.', foster: 'Foster relationship.', guardian: 'Guardianship.' }[o.kind] || '')}${o.via ? ' Through ' + esc(P(o.via).name) + '.' : ''}</p>${o.line ? chain(o.line.pathA) + chain(o.line.pathB) : ''}</div>`;
+  if (!r.found) html += `<p>No blood, step or in-law connection is in the tree yet. JARVIS can research one.</p>`;
+  $('#calcOut').innerHTML = html;
+}
+
+// ------------------------------------------------------------ descendants
+function renderDescSelect(pick) {
+  const opts = [...S.tl].sort((a, b) => b.gen - a.gen);
+  const d = pick || $('#dsFrom').value || deepest()?.id;
+  $('#dsFrom').innerHTML = opts.map(e => `<option value="${esc(e.id)}"${e.id === d ? ' selected' : ''}>${esc(P(e.id).name)} · generation ${e.gen}</option>`).join('') +
+    (d && !opts.some(e => e.id === d) && P(d) ? `<option value="${esc(d)}" selected>${esc(P(d).name)}</option>` : '');
+}
+function renderDesc() {
+  const from = $('#dsFrom').value; if (!from) { $('#dsOut').innerHTML = ''; return; }
+  const q = $('#dsFind').value.trim().toLowerCase();
+  const d = WT.descendants(S.g, from);
+  const rows = [...d].map(([id, info]) => ({ id, gen: info.gen, rel: id === S.home ? 'you' : WT.relate(S.g, S.home, id).label }));
+  const perGen = new Map(); for (const r of rows) perGen.set(r.gen, (perGen.get(r.gen) || 0) + 1);
+  const max = Math.max(1, ...perGen.values());
+  const list = q ? rows.filter(r => (P(r.id).name + ' ' + r.rel).toLowerCase().includes(q)) : rows;
+  let html = `<p class="answer">${d.size.toLocaleString()} descendant${d.size === 1 ? '' : 's'} of ${esc(P(from).name)} in your tree</p>`;
+  html += `<details><summary>People per generation</summary><div class="bars">${[...perGen].sort((a, b) => a[0] - b[0]).map(([g, n]) => `<div><span>Generation ${g}</span><i style="width:${(n / max * 100).toFixed(1)}%"></i><span>${n}</span></div>`).join('')}</div></details>`;
+  html += `<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Generation below</th><th>Relationship to you</th><th>Born–died</th></tr></thead><tbody>` +
+    list.slice(0, 500).map(r => `<tr><td>${who(r.id)}</td><td>${r.gen}</td><td>${esc(r.rel)}</td><td>${esc(years(P(r.id)))}</td></tr>`).join('') + '</tbody></table></div>';
+  if (list.length > 500) html += `<p class="note">Showing 500 of ${list.length}. Search to narrow.</p>`;
+  $('#dsOut').innerHTML = html;
+}
+
+// ------------------------------------------------------------ person dialog
+function openPerson(id) {
+  const p = P(id); if (!p) return;
+  const r = id === S.home ? { label: 'you' } : WT.relate(S.g, S.home, id);
+  $('#pdName').textContent = p.name;
+  $('#pdRel').textContent = id === S.home ? 'This is the current perspective' : `Your ${r.label}`;
+  const par = (S.g.up.get(id) || []), kids = (S.g.down.get(id) || []), sp = WT.spousesOf(S.g, id);
+  const linkList = ls => ls.map(l => who(l.id) + (l.kind && l.kind !== 'bio' ? ` <span class="sub">(${esc(l.kind)})</span>` : '')).join(', ') || '<span class="sub">none in tree</span>';
+  let html = `<dl class="kv"><dt>Evidence</dt><dd>${pill(p.layer)}</dd>`;
+  if (p.birth?.date || p.birth?.place) html += `<dt>Born</dt><dd>${esc([p.birth.date, p.birth.place].filter(Boolean).join(', '))}</dd>`;
+  if (p.death?.date || p.death?.place) html += `<dt>Died</dt><dd>${esc([p.death.date, p.death.place].filter(Boolean).join(', '))}</dd>`;
+  html += `<dt>Parents</dt><dd>${linkList(par)}</dd><dt>Spouses</dt><dd>${sp.map(who).join(', ') || '<span class="sub">none in tree</span>'}</dd><dt>Children</dt><dd>${linkList(kids)}</dd>`;
+  if (p.source && p.source !== 'gedcom') html += `<dt>Source</dt><dd>${esc(p.source)}${p.url && /^https:\/\//.test(p.url) ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener">open</a>` : ''}</dd>`;
+  html += '</dl>';
+  if (r.blood?.length) html += `<h3 style="margin-top:14px">How you connect</h3>${chain(r.blood[0].pathA)}${chain(r.blood[0].pathB)}`;
+  if (p.notes?.length) html += `<h3 style="margin-top:14px">Notes</h3>` + p.notes.slice(0, 6).map(n => `<p class="pre">${esc(n)}</p>`).join('');
+  html += `<p style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px"><button data-persp="${esc(id)}">See the tree from ${esc(p.name)}</button><button data-desc="${esc(id)}">Descendants</button><button data-calc="${esc(id)}">Relationship finder</button><button data-grow="${esc(id)}">JARVIS: research parents and children</button></p><div id="growOut"></div>`;
+  $('#pdBody').innerHTML = html;
+  const d = $('#pd'); if (!d.open) { try { d.showModal(); } catch { d.setAttribute('open', ''); } }
+  $('#pdBody').scrollTop = 0;
+}
+
+// ------------------------------------------------------------ JARVIS
+let sample = null, sampleSearch = false;
+// In the iPhone app, Wikidata requests go through the app (URLSession); elsewhere plain fetch.
+const netFetch = async url => {
+  const h = window.webkit?.messageHandlers?.wtFetch;
+  if (h) { const text = await h.postMessage(url); return { ok: true, status: 200, json: async () => JSON.parse(text) }; }
+  return fetch(url);
+};
+const canWikidata = () => !sample; // the Claude page blocks other hosts; the app and local copies can reach Wikidata
+function anchorsFor() {
+  // historical, legendary and scriptural ancestors: the people a famous person is likely to share
+  const list = S.tl.map(e => P(e.id)).filter(p => p.layer !== 'documented' || (p.by != null && p.by < 1800) || (p.dy != null && p.dy < 1850));
+  return list.slice(-400);
+}
+function addResearch(res) {
+  Object.assign(S.additions.people, res.people);
+  for (const l of res.links) if (!S.additions.links.some(x => x.child === l.child && x.parent === l.parent)) S.additions.links.push(l);
+  save(); rebuild(); renderAll();
+}
+async function researchClaude(name) {
+  const anchors = anchorsFor().map(p => p.name + (p.by != null ? ' (b. ' + fmtY(p.by) + ')' : ''));
+  const prompt = `You are a careful genealogist. Research the ancestry of: "${name}".
+Trace the person's parent line upward, generation by generation, until you reach one of these ANCHOR people (they are in the user's family tree):
+${anchors.join('; ')}
+
+Prefer documented genealogy (peerage records, royal and noble pedigrees, published genealogies). If the only route is traditional, biblical or legendary, you may use it but must say so in "layer".
+Return ONLY JSON:
+{"person":{"name":"","born":"","died":"","sex":"M|F|U","summary":"one sentence"},
+ "chain":[{"name":"","born":"","died":"","sex":"M|F|U","relation":"father|mother","source":"https://..."}],
+ "anchor":"exact anchor name as written above, or null",
+ "layer":"researched|scriptural|legend|myth",
+ "notes":"caveats in one or two sentences"}
+"chain" starts with the person's parent and ends with the person directly BELOW the anchor (the anchor's child). If you cannot reach an anchor with reasonable sources, return "anchor":null and an empty chain. Never invent people.`;
+  return sample.json(prompt, sampleSearch ? { webSearch: true, modelTier: 'complex' } : { modelTier: 'complex' });
+}
+function applyClaudeResult(j, name) {
+  if (!j || !j.person) throw new Error('JARVIS returned no person');
+  const anchorName = j.anchor ? String(j.anchor).replace(/\s*\(b\..*?\)\s*$/, '') : null;
+  const anchorP = anchorName ? (WT.matchPerson(S.g, anchorName, null, S.tl.map(e => e.id))[0] || anchorsFor().find(p => p.name === anchorName)) : null;
+  if (!anchorP) return { found: false, person: j.person, notes: j.notes };
+  const layer = ['researched', 'scriptural', 'legend', 'myth'].includes(j.layer) ? j.layer : 'researched';
+  const mk = (x, i) => ({ id: 'ai:' + Date.now().toString(36) + ':' + i, name: String(x.name || 'Unknown').slice(0, 120), sex: /^[MF]$/.test(x.sex) ? x.sex : 'U', birth: x.born ? { date: String(x.born).slice(0, 40) } : {}, death: x.died ? { date: String(x.died).slice(0, 40) } : {}, by: WT.yearOf(x.born), dy: WT.yearOf(x.died), layer, source: 'JARVIS research' + (sampleSearch ? ' (web)' : ' (Claude, no web search)'), url: /^https:\/\//.test(x.source || '') ? x.source : '', notes: [j.notes ? 'JARVIS: ' + String(j.notes).slice(0, 500) : 'Added by JARVIS research; unverified.'], tags: [] });
+  const people = [mk(j.person, 0), ...(j.chain || []).map((x, i) => mk(x, i + 1))];
+  // reuse people already in the tree (by name and year) instead of duplicating them
+  const ids = people.map(p => (WT.matchPerson(S.g, p.name, p.by)[0] || {}).id || null);
+  const add = { people: {}, links: [] };
+  people.forEach((p, i) => { if (!ids[i]) { ids[i] = p.id; add.people[p.id] = p; } });
+  for (let i = 0; i < ids.length; i++) add.links.push({ child: ids[i], parent: i + 1 < ids.length ? ids[i + 1] : anchorP.id, kind: 'bio', source: 'JARVIS' });
+  return { found: true, add, targetId: ids[0], anchor: anchorP.id };
+}
+async function findSomeone(name) {
+  const out = $('#findOut');
+  out.innerHTML = `<p class="note">Researching ${esc(name)}…</p>`;
+  try {
+    if (sample) {
+      const j = await researchClaude(name);
+      const r = applyClaudeResult(j, name);
+      if (!r.found) { out.innerHTML = `<p>JARVIS could not connect ${esc(j?.person?.name || name)} to an ancestor in your tree with sources it trusts.</p>${j?.notes ? `<p class="note">${esc(j.notes)}</p>` : ''}`; return; }
+      addResearch(r.add);
+      showConnected(r.targetId, out, j.notes);
+    } else {
+      const hits = await WT.wdSearch(netFetch, name);
+      if (!hits.length) { out.innerHTML = '<p>No match on Wikidata.</p>'; return; }
+      out.innerHTML = '<p class="note">Which one?</p>' + hits.map(h => `<p><button data-wd="${esc(h.qid)}">${esc(h.label)}</button> <span class="sub">${esc(h.description)}</span></p>`).join('');
+    }
+  } catch (e) {
+    out.innerHTML = `<p>JARVIS could not finish: ${esc(e.code === 'rate_limited' ? 'too many requests, try again in a minute' : e.message || e)}</p>`;
+  }
+}
+async function connectWikidata(qid, out) {
+  out.innerHTML = '<p class="note">Walking the ancestry on Wikidata…</p>';
+  try {
+    const res = await WT.wdConnect(S.g, netFetch, qid, S.tl.map(e => e.id).concat([S.home]), { onProgress: p => { out.innerHTML = `<p class="note">Walking the ancestry on Wikidata: ${p.generation} generations up, ${p.people} people checked…</p>`; } });
+    if (!res.found) { out.innerHTML = `<p>Checked ${res.searched} ancestors over ${res.generations} generations on Wikidata and did not reach anyone in your tree.</p>`; return; }
+    addResearch(res);
+    showConnected('wd:' + qid, out, `Connected through ${P(res.anchor).name}, ${res.generations} new generation${res.generations === 1 ? '' : 's'} from Wikidata.`);
+  } catch (e) { out.innerHTML = `<p>Wikidata could not be reached: ${esc(e.message || e)}</p>`; }
+}
+function showConnected(id, out, notes) {
+  const target = S.g.people.has(id) ? id : null;
+  if (!target) { out.innerHTML = '<p>Added, but the person could not be placed.</p>'; return; }
+  const r = WT.relate(S.g, S.home, target);
+  out.innerHTML = `<p class="answer">${esc(P(target).name)} is your ${esc(r.label)}</p>${r.blood[0] ? ribbon(r.blood[0].layers, Math.max(1, r.blood[0].layers.reduce((s, x) => s + x.count, 0))).replace('class="ribbon"', 'class="ribbon" style="height:22px"') : ''}${notes ? `<p class="note">${esc(notes)}</p>` : ''}<p><button data-p="${esc(target)}">Open</button> <button data-calc="${esc(target)}">See both lines</button></p>`;
+}
+async function grow(id, out) {
+  const p = P(id);
+  out.innerHTML = `<p class="note">Researching ${esc(p.name)}'s family…</p>`;
+  try {
+    if (sample) {
+      const j = await sample.json(`You are a careful genealogist. Person: "${p.name}"${p.by != null ? ', born about ' + fmtY(p.by) : ''}${P(WT.bioParents(S.g, id)[0])?.name ? ', child of ' + P(WT.bioParents(S.g, id)[0]).name : ''}. Notes: ${(p.notes || []).join(' ').slice(0, 300)}
+List this person's parents and children that are recorded in documented genealogy, scripture or legend. Return ONLY JSON: {"parents":[{"name":"","born":"","died":"","sex":"M|F|U","source":"https://..."}],"children":[same],"layer":"researched|scriptural|legend|myth","notes":""}. Never invent people; return empty lists if unsure.`, sampleSearch ? { webSearch: true } : {});
+      const layer = ['researched', 'scriptural', 'legend', 'myth'].includes(j?.layer) ? j.layer : 'researched';
+      const add = { people: {}, links: [] }; let n = 0;
+      const mk = x => { const by = WT.yearOf(x.born); const ex = WT.matchPerson(S.g, x.name, by)[0]; if (ex) return ex.id; const nid = 'ai:' + Date.now().toString(36) + ':' + (n++); add.people[nid] = { id: nid, name: String(x.name || 'Unknown').slice(0, 120), sex: /^[MF]$/.test(x.sex) ? x.sex : 'U', birth: x.born ? { date: String(x.born).slice(0, 40) } : {}, death: x.died ? { date: String(x.died).slice(0, 40) } : {}, by, dy: WT.yearOf(x.died), layer, source: 'JARVIS research', url: /^https:\/\//.test(x.source || '') ? x.source : '', notes: [j.notes ? 'JARVIS: ' + String(j.notes).slice(0, 400) : 'Added by JARVIS; unverified.'], tags: [] }; return nid; };
+      for (const x of (j?.parents || []).slice(0, 2)) add.links.push({ child: id, parent: mk(x), kind: 'bio', source: 'JARVIS' });
+      for (const x of (j?.children || []).slice(0, 40)) add.links.push({ child: mk(x), parent: id, kind: 'bio', source: 'JARVIS' });
+      if (!add.links.length) { out.innerHTML = '<p>JARVIS found no recorded parents or children to add.</p>'; return; }
+      addResearch(add);
+      out.innerHTML = `<p>Added ${Object.keys(add.people).length} new people and ${add.links.length} links (researched, unverified).</p>`;
+    } else {
+      let qid = p.qid;
+      if (!qid) { const hits = await WT.wdSearch(netFetch, p.name); qid = hits[0]?.qid; }
+      if (!qid) { out.innerHTML = '<p>Not found on Wikidata.</p>'; return; }
+      const res = await WT.wdGrowDown(S.g, netFetch, id, qid, 3, { maxPeople: 400 });
+      const ent = (await WT.wdGet(netFetch, [qid])).get(qid);
+      if (!p.qid && ent && WT.norm(ent.name) === WT.norm(p.name)) {
+        const par = await WT.wdGet(netFetch, [...ent.fathers, ...ent.mothers]);
+        for (const [q, pp] of par) { const ex = WT.matchPerson(S.g, pp.name, pp.by)[0]; const pid = ex ? ex.id : pp.id; if (!ex) { const c = Object.assign({}, pp); delete c.fathers; delete c.mothers; delete c.children; delete c.spouseIds; res.people[pid] = c; } res.links.push({ child: id, parent: pid, kind: 'bio', source: 'Wikidata' }); }
+      }
+      if (!res.links.length) { out.innerHTML = '<p>Wikidata lists no parents or children for this person.</p>'; return; }
+      addResearch(res);
+      out.innerHTML = `<p>Added ${Object.keys(res.people).length} people from Wikidata (${esc(qid)}), up to 3 generations of descendants.</p>`;
+    }
+  } catch (e) { out.innerHTML = `<p>Research could not finish: ${esc(e.message || e)}</p>`; }
+}
+
+const chatLog = [];
+const jvTools = [
+  { name: 'find_people', description: 'Search the family tree by name, year or place. Returns up to 15 people with ids, years, evidence layer and relationship to the user.', inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+    execute: ({ query }) => WT.search(S.g, query, 15).map(p => ({ id: p.id, name: p.name, years: years(p), layer: p.layer, relationship_to_user: p.id === S.home ? 'the user' : WT.relate(S.g, S.home, p.id).label })) },
+  { name: 'relationship', description: 'Exact relationship of person_b to person_a (ids from find_people). Omit person_a for the user. Returns every blood line with common ancestors and the evidence layers it passes through, plus step and in-law links.', inputSchema: { type: 'object', properties: { person_b: { type: 'string' }, person_a: { type: 'string' } }, required: ['person_b'] },
+    execute: ({ person_a, person_b }) => { const a = person_a || S.home; if (!P(a) || !P(person_b)) throw new Error('unknown id'); const r = WT.relate(S.g, a, person_b); return { label: r.label, blood_lines: r.blood.slice(0, 4).map(l => ({ label: l.label, common_ancestors: l.ancestors.map(i => P(i).name), generations_up: l.up, generations_down: l.down, layers: l.layers.map(s => s.count + ' ' + s.layer), line_a: l.pathA.length > 30 ? l.pathA.slice(0, 12).map(i => P(i).name).concat(['…'], l.pathA.slice(-12).map(i => P(i).name)) : l.pathA.map(i => P(i).name), line_b: l.pathB.map(i => P(i).name).slice(0, 30) })), other: r.other.map(o => o.label) }; } },
+  { name: 'tree_summary', description: 'Counts for the tree from the user\'s perspective: ancestors per side, deepest ancestor, relatives by type and by evidence layer, closest cousins.', inputSchema: { type: 'object', properties: {} },
+    execute: () => { const d = deepest(); const byLayer = {}; for (const e of S.tl) byLayer[e.weakest] = (byLayer[e.weakest] || 0) + 1; const close = S.rel.filter(r => r.kind === 'blood' && r.down > 0).sort((a, b) => (a.up + a.down) - (b.up + b.down)).slice(0, 15).map(r => ({ name: P(r.id).name, label: r.label })); return { user: P(S.home).name, ancestors: S.tl.length, deepest: d ? { name: P(d.id).name, generations: d.gen, side: sideName(d.side), layers: d.layers.map(s => s.count + ' ' + s.layer) } : null, ancestors_by_weakest_layer: byLayer, relatives: S.rel.length, closest_relatives: close }; } },
+  { name: 'relatives_through', description: 'Relatives who descend from one ancestor (id), with their relationship to the user.', inputSchema: { type: 'object', properties: { ancestor_id: { type: 'string' } }, required: ['ancestor_id'] },
+    execute: ({ ancestor_id }) => { const e = S.tl.find(x => x.id === ancestor_id); if (!e) throw new Error('not one of the user\'s ancestors'); return { ancestor: P(e.id).name, generation: e.gen, relatives: e.relatives.slice(0, 60).map(r => ({ name: P(r.id).name, label: r.label })) }; } },
+];
+async function ask(q) {
+  chatLog.push({ role: 'user', content: q });
+  const box = $('#chat');
+  box.insertAdjacentHTML('beforeend', `<div class="msg me"></div><div class="msg ai">Thinking…</div>`);
+  box.children[box.children.length - 2].textContent = q;
+  const ai = box.lastElementChild;
+  if (!sample) { const r = localAnswer(q); ai.textContent = r; chatLog.push({ role: 'assistant', content: r }); return; }
+  try {
+    const sys = `You are JARVIS, the genealogy assistant inside the user's World Tree app. The user is ${P(S.home).name}. Use the tools to answer from their tree; never guess relationships yourself. Always say which evidence layers a line passes through (documented, unproved link, scripture, legend, mythology, researched) and do not present legend or scripture as proven descent. Be concise.`;
+    const msgs = chatLog.slice(-10).map((m, i, arr) => i === arr.length - 1 && m.role === 'user' ? { role: 'user', content: sys + '\n\nQuestion: ' + m.content } : m);
+    const r = await sample(msgs, { tools: jvTools, cache: false, onText: ({ text }) => { ai.textContent = text; } });
+    ai.textContent = r.text; chatLog.push({ role: 'assistant', content: r.text });
+  } catch (e) { ai.textContent = e.code === 'rate_limited' ? 'Too many questions at once. Try again in a minute.' : 'JARVIS could not answer: ' + (e.message || e.code); chatLog.pop(); }
+}
+function localAnswer(q) {
+  // Without Claude, answer "how am I related to X" style questions directly from the engine.
+  const m = q.match(/(?:related to|relationship (?:to|with)|who is)\s+(.+?)\??$/i);
+  const name = m ? m[1] : q;
+  const hit = WT.search(S.g, name, 1)[0];
+  if (!hit) return `I could not find "${name}" in your tree. Use "Find anyone and connect them" to research them online.`;
+  const r = WT.relate(S.g, S.home, hit.id);
+  const l = r.blood[0];
+  return `${hit.name} is your ${r.label}.` + (l ? ` Common ancestor: ${l.ancestors.map(i => P(i).name).join(' and ')}. Generations on the line by evidence: ${layerSum(l.layers)}.` : '');
+}
+
+// ------------------------------------------------------------ data view
+function renderData() {
+  const add = S.additions, n = Object.keys(add.people).length;
+  const lay = {}; for (const p of S.g.people.values()) lay[p.layer] = (lay[p.layer] || 0) + 1;
+  $('#dataInfo').innerHTML = `<p><b>${esc(S.filename || 'Your tree')}</b>: ${S.tree.people.size.toLocaleString()} people from the file, ${n.toLocaleString()} added by research.</p><div class="bars">${Object.keys(L).filter(l => lay[l]).map(l => `<div><span>${esc(L[l].label)}</span><i style="width:${(lay[l] / S.g.people.size * 100).toFixed(1)}%;background:${layerColor(l)}"></i><span>${lay[l]}</span></div>`).join('')}</div>`;
+  $('#resList').innerHTML = n ? `<h3 style="margin-top:20px">Research additions</h3><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Source</th><th>Relationship to you</th><th></th></tr></thead><tbody>${Object.values(add.people).map(p => `<tr><td>${who(p.id)}</td><td>${esc(p.source || '')}</td><td>${esc(WT.relate(S.g, S.home, p.id).label)}</td><td><button data-rm="${esc(p.id)}">Remove</button></td></tr>`).join('')}</tbody></table></div>` : '';
+  $('#layerHelp').innerHTML = `<div class="bars" style="display:none"></div>` + Object.entries({
+    documented: 'The person and their parent link come from records in your file with no warning attached.',
+    conditional: 'Your notes say the link is unproved, provisional, conditional or a candidate. Lines through it are possible, not established.',
+    researched: 'Added by JARVIS from Wikidata or web research. Unverified until you confirm it with records.',
+    scriptural: 'Recorded in scripture (for example the generations from Adam). A religious tradition, not independently verified parentage.',
+    legend: 'Published legendary pedigrees (for example Trojan and early Frankish kings). Not evidence of biological descent.',
+    myth: 'Mythological figures (gods, heroes). Shown for completeness.',
+  }).map(([l, t]) => `<p>${pill(l)} ${esc(t)}</p>`).join('');
+}
+async function exportTree() {
+  const text = WT.exportGedcom(S.g), filename = (S.filename || 'worldtree').replace(/\.ged$/i, '') + '-with-research.ged';
+  if (window.webkit?.messageHandlers?.wt) { window.webkit.messageHandlers.wt.postMessage({ type: 'export', filename, text }); return; }
+  try { const dl = await window.claude?.use?.('downloads'); if (dl) { await dl.save({ filename, data: text }); return; } } catch (e) { if (e?.code) { toast('Download was not saved.'); return; } }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = filename; a.click(); } catch { toast('Use Copy GEDCOM text instead.'); }
+}
+
+// ------------------------------------------------------------ routing and render
+const views = ['thrulines', 'line', 'relatives', 'calc', 'descendants', 'jarvis', 'data'];
+function route() {
+  let v = location.hash.slice(1); if (!views.includes(v)) v = S.g ? 'thrulines' : 'data';
+  if (!S.g && v !== 'data') v = 'data';
+  for (const s of document.querySelectorAll('section[data-view]')) s.classList.toggle('on', s.dataset.view === v);
+  for (const a of document.querySelectorAll('#tabs a')) if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  if (!S.g) return;
+  if (v === 'calc' && !$('#cA').value) { $('#cA').value = personLabel(S.home); const d = deepest(); if (d && !$('#cB').value) $('#cB').value = personLabel(d.id); renderCalc(); }
+  if (v === 'descendants') renderDesc();
+  if (v === 'data') renderData();
+  if (v === 'line') renderLine();
+}
+function renderAll() {
+  if (!S.g) { route(); return; }
+  S.tlLimit = 300; S.rlLimit = 300;
+  const sides = [...new Set(S.tl.filter(e => e.gen === 1).map(e => e.id))];
+  $('#tlSide').innerHTML = '<option value="">Both parents</option>' + sides.map(id => `<option value="${esc(id)}">${esc(sideName(id))} · ${esc(P(id).name)}</option>`).join('');
+  $('#tlLayer').innerHTML = '<option value="">Every layer</option>' + Object.keys(L).map(l => `<option value="${l}">Weakest link: ${esc(L[l].label)}</option>`).join('');
+  renderHeader(); renderThru(); renderLineSelect(); renderRel(); fillPeopleList(); renderDescSelect(); route();
+}
+
+// ------------------------------------------------------------ events
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,[data-p]'); if (!t) return;
+  const d = t.dataset;
+  if (d.p) { e.preventDefault(); openPerson(d.p); }
+  else if (d.desc) { $('#pd').close(); renderDescSelect(d.desc); location.hash = 'descendants'; renderDesc(); }
+  else if (d.calc) { $('#pd').close(); $('#cA').value = personLabel(S.home); $('#cB').value = personLabel(d.calc); location.hash = 'calc'; renderCalc(); }
+  else if (d.persp) { $('#pd').close(); S.home = d.persp; save(); rebuild(); renderAll(); toast('Now seeing the tree from ' + P(S.home).name); }
+  else if (d.grow) grow(d.grow, $('#growOut'));
+  else if (d.wd) connectWikidata(d.wd, $('#findOut'));
+  else if (d.rm) { delete S.additions.people[d.rm]; S.additions.links = S.additions.links.filter(l => l.child !== d.rm && l.parent !== d.rm); save(); rebuild(); renderAll(); }
+  else if (t.id === 'tlMore') { S.tlLimit += 300; renderThru(); }
+  else if (t.id === 'rlMore') { S.rlLimit += 300; renderRel(); }
+  else if (t.dataset.q) { $('#ask').value = t.dataset.q; ask(t.dataset.q); $('#ask').value = ''; }
+});
+document.addEventListener('toggle', e => { if (e.target.matches?.('details.anc') && e.target.open) fillAncestor(e.target); }, true);
+$('#pdX').onclick = () => $('#pd').close();
+$('#pd').addEventListener('click', e => { if (e.target === $('#pd')) $('#pd').close(); });
+for (const id of ['#tlSide', '#tlLayer', '#tlOnly']) $(id).onchange = () => { S.tlLimit = 300; renderThru(); };
+$('#tlFind').oninput = () => { S.tlLimit = 300; renderThru(); };
+for (const id of ['#rlKind', '#rlSort']) $(id).onchange = () => { S.rlLimit = 300; renderRel(); };
+$('#rlFind').oninput = () => { S.rlLimit = 300; renderRel(); };
+$('#lineTo').onchange = renderLine;
+$('#lineCopy').onclick = async () => { try { await navigator.clipboard.writeText(lineText()); toast('Line copied'); } catch { toast('Copy was blocked'); } };
+$('#cA').onchange = $('#cB').onchange = renderCalc;
+$('#dsFrom').onchange = renderDesc; $('#dsFind').oninput = renderDesc;
+$('#home').onchange = () => { S.home = $('#home').value; save(); rebuild(); renderAll(); };
+$('#findForm').onsubmit = e => { e.preventDefault(); const v = $('#findName').value.trim(); if (v) findSomeone(v); };
+$('#askForm').onsubmit = e => { e.preventDefault(); const v = $('#ask').value.trim(); if (v) { ask(v); $('#ask').value = ''; } };
+$('#exportBtn').onclick = exportTree;
+$('#copyBtn').onclick = async () => { try { await navigator.clipboard.writeText(WT.exportGedcom(S.g)); toast('GEDCOM copied'); } catch { toast('Copy was blocked'); } };
+$('#clearRes').onclick = () => { S.additions = { people: {}, links: [], spouses: [] }; save(); rebuild(); renderAll(); toast('Research additions removed'); };
+$('#clearAll').onclick = () => { if ($('#clearAll').dataset.armed) { S.text = null; S.tree = null; S.g = null; S.additions = { people: {}, links: [], spouses: [] }; store.set('gedcom', null); store.set('additions', S.additions); location.hash = 'data'; location.reload(); } else { $('#clearAll').dataset.armed = 1; $('#clearAll').textContent = 'Tap again to remove the tree'; } };
+async function readFile(f) {
+  if (!f) return;
+  const text = await f.text();
+  if (load(text, f.name)) { save(); renderAll(); location.hash = 'thrulines'; toast(`Imported ${S.tree.people.size} people`); }
+}
+$('#file').onchange = e => readFile(e.target.files[0]);
+const drop = $('#drop');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); readFile(e.dataTransfer.files[0]); });
+window.addEventListener('hashchange', route);
+// the iPhone app can hand a file over directly
+window.wtImport = (text, name) => { if (load(text, name)) { save(); renderAll(); location.hash = 'thrulines'; } };
+
+(async () => {
+  const [text, filename, home, additions] = await Promise.all([store.get('gedcom'), store.get('filename'), store.get('home'), store.get('additions')]);
+  if (additions) S.additions = Object.assign({ people: {}, links: [], spouses: [] }, additions);
+  S.home = home; S.filename = filename || '';
+  if (text) load(text, filename);
+  renderAll();
+  $('#askSugg').innerHTML = ['How far back does my tree go?', 'Who are my closest cousins?', 'How am I related to Charlemagne?', 'Which lines rest on legend?'].map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('');
+  $('#jvMode').textContent = 'Connecting JARVIS…';
+  try { sample = await window.claude?.use?.('sample'); } catch { sample = null; }
+  if (sample) { try { sampleSearch = !!(await sample.limits())?.webSearch; } catch { sampleSearch = false; } }
+  $('#jvMode').textContent = sample ? `JARVIS is using Claude${sampleSearch ? ' with web search' : ''}. Only the person you name and your tree's historical ancestors are sent for online research, never living relatives.` : 'JARVIS is using Wikidata (free, open data) for online research and this device for questions about your tree.';
+})();
+}
+</script>
+</body>
+</html>
